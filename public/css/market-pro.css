@@ -5465,7 +5465,20 @@ body.modal-open.cb-market-pro .cb-header--myntra {
   }
 
   .cb-market-pro .zm-pro-card__options {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    margin-bottom: 0.35rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .cb-market-pro .zm-pro-card__options::-webkit-scrollbar {
     display: none;
+  }
+  .cb-market-pro .zm-pro-card__opt {
+    font-size: 0.65rem;
+    padding: 0.25rem 0.45rem;
   }
 
   .cb-market-pro .zm-pro-card .zm-pro-add-form {

@@ -211,6 +211,22 @@ class CheckoutController extends Controller
             $request->merge(['address_id' => null]);
         }
 
+        // Clean phone number (strip spaces/dashes, leading +91 or 0)
+        if ($request->filled('phone')) {
+            $cleanedPhone = preg_replace('/\D+/', '', (string) $request->input('phone'));
+            if (strlen($cleanedPhone) === 12 && str_starts_with($cleanedPhone, '91')) {
+                $cleanedPhone = substr($cleanedPhone, 2);
+            } elseif (strlen($cleanedPhone) === 11 && str_starts_with($cleanedPhone, '0')) {
+                $cleanedPhone = substr($cleanedPhone, 1);
+            }
+            $request->merge(['phone' => $cleanedPhone]);
+        }
+
+        // Clean pincode
+        if ($request->filled('pincode')) {
+            $request->merge(['pincode' => substr(preg_replace('/\D+/', '', (string) $request->input('pincode')), 0, 6)]);
+        }
+
         $rules = [
             'payment_method' => 'required|in:razorpay',
             'coupon_code' => 'nullable|string|max:64',
@@ -222,26 +238,37 @@ class CheckoutController extends Controller
                 Rule::exists('addresses', 'id')->where(fn ($q) => $q->where('user_id', $user->id)),
             ];
             $rules['name'] = ['nullable', 'string', 'max:255', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
-            $rules['email'] = ['nullable', 'email', 'max:255'];
-            $rules['phone'] = ['nullable', 'string', 'max:32', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
+            $rules['email'] = ['nullable', 'email:filter', 'max:255'];
+            $rules['phone'] = ['nullable', 'string', 'regex:/^[6-9]\d{9}$/', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
             $rules['line1'] = ['nullable', 'string', 'max:255', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
             $rules['line2'] = ['nullable', 'string', 'max:255'];
             $rules['city'] = ['nullable', 'string', 'max:120', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
             $rules['state'] = ['nullable', 'string', 'max:120', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
-            $rules['pincode'] = ['nullable', 'string', 'max:16', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
+            $rules['pincode'] = ['nullable', 'digits:6', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
         } else {
             $request->merge(['address_id' => null]);
             $rules['name'] = ['required', 'string', 'max:255'];
-            $rules['email'] = ['required', 'email', 'max:255'];
-            $rules['phone'] = ['required', 'string', 'max:32'];
+            $rules['email'] = ['required', 'email:filter', 'max:255'];
+            $rules['phone'] = ['required', 'string', 'regex:/^[6-9]\d{9}$/'];
             $rules['line1'] = ['required', 'string', 'max:255'];
             $rules['line2'] = ['nullable', 'string', 'max:255'];
             $rules['city'] = ['required', 'string', 'max:120'];
             $rules['state'] = ['required', 'string', 'max:120'];
-            $rules['pincode'] = ['required', 'string', 'max:16'];
+            $rules['pincode'] = ['required', 'digits:6'];
         }
 
-        $request->validate($rules);
+        $messages = [
+            'email.required' => __('Please enter your email address for order confirmation.'),
+            'email.email' => __('Please enter a valid email address (e.g. name@example.com).'),
+            'phone.required' => __('Please enter your 10-digit mobile number.'),
+            'phone.regex' => __('Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.'),
+            'pincode.required' => __('Please enter your 6-digit delivery pincode.'),
+            'pincode.digits' => __('Pincode must be exactly 6 digits.'),
+            'city.required' => __('City is required (enter a valid 6-digit pincode to autofill).'),
+            'state.required' => __('State is required (enter a valid 6-digit pincode to autofill).'),
+        ];
+
+        $request->validate($rules, $messages);
 
         $items = $cart->query()->get();
         if ($items->isEmpty()) {

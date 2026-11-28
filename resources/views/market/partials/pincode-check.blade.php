@@ -36,10 +36,10 @@
     function applyAutofill(data) {
         var city = document.querySelector('.js-checkout-city-field');
         if (city && data.city) city.value = data.city;
-        var stateHidden = document.getElementById('stateHiddenInput');
+        var stateInput = document.querySelector('.js-checkout-state-field') || document.getElementById('stateHiddenInput');
         var stateLabel = document.getElementById('stateDropdownLabel');
-        if (stateHidden && data.state) {
-            stateHidden.value = data.state;
+        if (stateInput && data.state) {
+            stateInput.value = data.state;
             if (stateLabel) stateLabel.textContent = data.state;
         }
     }
@@ -110,6 +110,19 @@
         });
         input.addEventListener('input', function () {
             input.value = digits(input.value);
+            if (input.value.length < 6) {
+                setMsg(wrap, '', false);
+                var city = document.querySelector('.js-checkout-city-field');
+                if (city) city.value = '';
+                var stateInput = document.querySelector('.js-checkout-state-field') || document.getElementById('stateHiddenInput');
+                if (stateInput) stateInput.value = '';
+                var valMsg = document.querySelector('.js-pincode-validation-msg');
+                if (valMsg) {
+                    valMsg.style.display = 'none';
+                    valMsg.textContent = '';
+                }
+                if (document.getElementById('checkoutMainForm')) setCheckoutReady(false);
+            }
         });
         if (digits(input.value).length === 6 && document.getElementById('checkoutMainForm')) {
             checkWrap(wrap, input.value);
@@ -135,7 +148,12 @@
                 field.value = digits(field.value);
                 var checkInput = checkoutWrap.querySelector('.js-pincode-input');
                 if (checkInput) checkInput.value = field.value;
-                if (field.value.length === 6) checkWrap(checkoutWrap, field.value);
+                if (field.value.length === 6) {
+                    checkWrap(checkoutWrap, field.value);
+                } else {
+                    setMsg(checkoutWrap, '', false);
+                    setCheckoutReady(false);
+                }
             });
         }
         var form = document.getElementById('checkoutMainForm');

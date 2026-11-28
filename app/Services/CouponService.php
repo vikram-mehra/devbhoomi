@@ -38,6 +38,11 @@ class CouponService
             return 'phone:'.$phone;
         }
 
+        $sid = \Illuminate\Support\Facades\Session::getId();
+        if (is_string($sid) && $sid !== '') {
+            return 'session:'.$sid;
+        }
+
         return null;
     }
 
@@ -119,13 +124,8 @@ class CouponService
 
         if ($coupon->per_user_limit !== null) {
             $user = $context['user'] ?? null;
-            $guestKey = $context['guest_key'] ?? null;
-            if (! $user && ! $guestKey) {
-                throw ValidationException::withMessages([
-                    'coupon_code' => __('Please sign in to use this coupon.'),
-                ]);
-            }
-            if ($coupon->exists && $this->customerHeldCount($coupon, $context) >= (int) $coupon->per_user_limit) {
+            $guestKey = $context['guest_key'] ?? $this->guestKey($user);
+            if ($coupon->exists && $guestKey && $this->customerHeldCount($coupon, $context) >= (int) $coupon->per_user_limit) {
                 throw ValidationException::withMessages([
                     'coupon_code' => __('You have already used this coupon the maximum number of times.'),
                 ]);
@@ -142,12 +142,7 @@ class CouponService
 
         if ($coupon->first_order_only) {
             $user = $context['user'] ?? null;
-            $guestKey = $context['guest_key'] ?? null;
-            if (! $user && ! $guestKey) {
-                throw ValidationException::withMessages([
-                    'coupon_code' => __('This coupon is only for your first order. Please sign in.'),
-                ]);
-            }
+            $guestKey = $context['guest_key'] ?? $this->guestKey($user);
             if ($coupon->exists && $this->customerHasPriorPaidOrder($context)) {
                 throw ValidationException::withMessages([
                     'coupon_code' => __('This coupon is only valid on your first order.'),
@@ -670,6 +665,10 @@ class CouponService
         $user = $context['user'] ?? null;
         $guestKey = $context['guest_key'] ?? null;
         $excludeOrderId = $context['exclude_order_id'] ?? null;
+
+        if (! $user && (! $guestKey || (! str_starts_with($guestKey, 'email:') && ! str_starts_with($guestKey, 'phone:')))) {
+            return false;
+        }
 
         $query = Order::query()
             ->where('payment_status', 'paid')

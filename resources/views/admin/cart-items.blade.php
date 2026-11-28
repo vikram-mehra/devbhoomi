@@ -15,9 +15,9 @@
         </div>
         <div class="col-6 col-lg-3">
             <div class="admin-stat-card h-100">
-                <div class="admin-stat-card__label">{{ __('Customers With Carts') }}</div>
+                <div class="admin-stat-card__label">{{ __('Customers & Visitors') }}</div>
                 <div class="admin-stat-card__value text-info">{{ number_format($stats['total_customers']) }}</div>
-                <div class="small text-muted mt-1">{{ __('Identified customer accounts') }}</div>
+                <div class="small text-muted mt-1">{{ $stats['total_registered'] ?? 0 }} {{ __('registered') }} · {{ $stats['total_guests'] ?? 0 }} {{ __('guests') }}</div>
             </div>
         </div>
         <div class="col-6 col-lg-3">
@@ -73,6 +73,14 @@
                         <option value="created_at" @selected($dateField === 'created_at')>{{ __('First Added Date') }}</option>
                     </select>
                 </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label small text-muted mb-1">{{ __('Customer Type') }}</label>
+                    <select class="form-select" name="customer_type">
+                        <option value="all" @selected(($customerType ?? 'all') === 'all')>{{ __('All (Registered + Guests)') }}</option>
+                        <option value="registered" @selected(($customerType ?? '') === 'registered')>{{ __('Registered Users Only') }}</option>
+                        <option value="guest" @selected(($customerType ?? '') === 'guest')>{{ __('Guest Visitors Only') }}</option>
+                    </select>
+                </div>
                 <div class="col-6 col-md-3 col-xl-1">
                     <label class="form-label small text-muted mb-1">{{ __('Sort') }}</label>
                     <select class="form-select" name="sort">
@@ -81,22 +89,9 @@
                         <option value="qty_desc" @selected($sort === 'qty_desc')>{{ __('Qty (High)') }}</option>
                     </select>
                 </div>
-                <div class="col-12 col-xl-2 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary flex-fill">
-                        <i class="bi bi-funnel me-1"></i>{{ __('Filter') }}
-                    </button>
-                    @if(request()->anyFilled(['search', 'date_from', 'date_to', 'user_id', 'sort']) || $dateField !== 'updated_at')
-                        <a href="{{ route('admin.cart-items.index') }}" class="btn btn-outline-secondary" title="{{ __('Reset Filters') }}">
-                            <i class="bi bi-arrow-counterclockwise"></i>
-                        </a>
-                    @endif
-                    <a href="{{ route('admin.cart-items.export', request()->query()) }}" class="btn btn-outline-success" title="{{ __('Export CSV') }}">
-                        <i class="bi bi-download"></i>
-                    </a>
-                </div>
 
-                {{-- Quick Date Presets --}}
-                <div class="col-12 pt-2 border-top mt-2">
+                {{-- Quick Date Presets on Left, Buttons on Right Corner --}}
+                <div class="col-12 pt-2 border-top mt-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
                     <div class="d-flex flex-wrap align-items-center gap-1 small">
                         <span class="text-muted me-1 fw-semibold">{{ __('Quick Date Presets:') }}</span>
                         <button type="button" class="btn btn-sm btn-light border py-0 px-2 rounded-pill js-quick-date" data-from="{{ now()->toDateString() }}" data-to="{{ now()->toDateString() }}">{{ __('Today') }}</button>
@@ -105,6 +100,22 @@
                         <button type="button" class="btn btn-sm btn-light border py-0 px-2 rounded-pill js-quick-date" data-from="{{ now()->subDays(30)->toDateString() }}" data-to="{{ now()->toDateString() }}">{{ __('Last 30 Days') }}</button>
                         <button type="button" class="btn btn-sm btn-light border py-0 px-2 rounded-pill js-quick-date" data-from="{{ now()->startOfMonth()->toDateString() }}" data-to="{{ now()->toDateString() }}">{{ __('This Month') }}</button>
                         <button type="button" class="btn btn-sm btn-light border py-0 px-2 rounded-pill js-quick-date" data-from="" data-to="">{{ __('All Time') }}</button>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-1 text-nowrap px-3" style="white-space: nowrap !important;">
+                            <i class="bi bi-funnel"></i>
+                            <span>{{ __('Filter') }}</span>
+                        </button>
+                        @if(request()->anyFilled(['search', 'date_from', 'date_to', 'user_id', 'sort', 'customer_type']) || $dateField !== 'updated_at')
+                            <a href="{{ route('admin.cart-items.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap px-3" style="white-space: nowrap !important;" title="{{ __('Reset Filters') }}">
+                                <i class="bi bi-arrow-counterclockwise"></i>
+                                <span>{{ __('Reset') }}</span>
+                            </a>
+                        @endif
+                        <a href="{{ route('admin.cart-items.export', request()->query()) }}" class="btn btn-outline-success d-inline-flex align-items-center gap-1 text-nowrap px-3" style="white-space: nowrap !important;" title="{{ __('Export CSV') }}">
+                            <i class="bi bi-download"></i>
+                            <span>{{ __('Export CSV') }}</span>
+                        </a>
                     </div>
                 </div>
             </form>
@@ -186,7 +197,24 @@
                                             </div>
                                         </div>
                                     @else
-                                        <span class="text-muted small"><i class="bi bi-person-x me-1"></i>{{ __('User not found') }}</span>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-sm flex-shrink-0" style="width: 38px; height: 38px; background: linear-gradient(135deg, #64748b, #475569); font-size: 14px;">
+                                                <i class="bi bi-person-slash"></i>
+                                            </div>
+                                            <div class="min-w-0">
+                                                <div class="d-flex align-items-center gap-1">
+                                                    <span class="badge bg-secondary-subtle text-secondary border fw-semibold">{{ __('Guest Visitor') }}</span>
+                                                </div>
+                                                <div class="small text-truncate text-muted mt-1" style="max-width: 170px;" title="{{ $item->session_id }}">
+                                                    <i class="bi bi-fingerprint me-1"></i>{{ \Illuminate\Support\Str::limit($item->session_id, 14) }}
+                                                </div>
+                                                <div class="mt-1">
+                                                    <a href="{{ route('admin.cart-items.index', ['customer_type' => 'guest']) }}" class="badge bg-light text-secondary border text-decoration-none">
+                                                        <i class="bi bi-funnel me-1"></i>{{ __('All Guests') }}
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        </div>
                                     @endif
                                 </td>
 

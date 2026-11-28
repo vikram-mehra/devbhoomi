@@ -22,17 +22,24 @@ class CartItemAdminController extends Controller
         $dateTo = $request->input('date_to');
         $search = trim((string) $request->input('search', ''));
         $userId = $request->input('user_id');
+        $customerType = $request->input('customer_type', 'all');
         $dateField = $request->input('date_field', 'updated_at') === 'created_at' ? 'created_at' : 'updated_at';
 
-        // Base query: Only customers who added items to cart (identified accounts)
+        // Base query: All cart items (both registered accounts and guest visitors)
         $query = CartItem::query()
-            ->whereNotNull('user_id')
             ->with([
                 'user',
                 'variant.product' => function ($pq) {
                     $pq->with(['images', 'flashSale']);
                 },
             ]);
+
+        // Customer type filter
+        if ($customerType === 'registered') {
+            $query->whereNotNull('cart_items.user_id');
+        } elseif ($customerType === 'guest') {
+            $query->whereNull('cart_items.user_id');
+        }
 
         // Date range filter
         if (filled($dateFrom)) {
@@ -47,14 +54,15 @@ class CartItemAdminController extends Controller
             $query->where('cart_items.user_id', $userId);
         }
 
-        // Search filter (Customer Name, Email, Phone, Product Name, SKU)
+        // Search filter (Customer Name, Email, Phone, Session ID, Product Name, SKU)
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->whereHas('user', function ($uq) use ($search) {
                     $uq->where('name', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%")
                         ->orWhere('phone', 'like', "%{$search}%");
-                })->orWhereHas('variant', function ($vq) use ($search) {
+                })->orWhere('cart_items.session_id', 'like', "%{$search}%")
+                ->orWhereHas('variant', function ($vq) use ($search) {
                     $vq->where('sku', 'like', "%{$search}%")
                         ->orWhere('size', 'like', "%{$search}%")
                         ->orWhereHas('product', function ($pq) use ($search) {
@@ -78,10 +86,15 @@ class CartItemAdminController extends Controller
         $statsQuery = clone $query;
         $allFilteredItems = $statsQuery->get();
 
+        $registeredCount = $allFilteredItems->pluck('user_id')->filter()->unique()->count();
+        $guestCount = $allFilteredItems->whereNull('user_id')->pluck('session_id')->filter()->unique()->count();
+
         $stats = [
             'total_items' => $allFilteredItems->count(),
             'total_units' => $allFilteredItems->sum('qty'),
-            'total_customers' => $allFilteredItems->pluck('user_id')->filter()->unique()->count(),
+            'total_customers' => $registeredCount + $guestCount,
+            'total_registered' => $registeredCount,
+            'total_guests' => $guestCount,
             'total_cart_value' => $allFilteredItems->sum(function (CartItem $item) {
                 $variant = $item->variant;
                 if (! $variant) {
@@ -105,6 +118,7 @@ class CartItemAdminController extends Controller
             'dateField',
             'search',
             'sort',
+            'customerType',
             'filteredUser'
         ));
     }
@@ -115,12 +129,18 @@ class CartItemAdminController extends Controller
         $dateTo = $request->input('date_to');
         $search = trim((string) $request->input('search', ''));
         $userId = $request->input('user_id');
+        $customerType = $request->input('customer_type', 'all');
         $dateField = $request->input('date_field', 'updated_at') === 'created_at' ? 'created_at' : 'updated_at';
 
         $query = CartItem::query()
-            ->whereNotNull('user_id')
             ->with(['user', 'variant.product'])
             ->orderByDesc("cart_items.{$dateField}");
+
+        if ($customerType === 'registered') {
+            $query->whereNotNull('cart_items.user_id');
+        } elseif ($customerType === 'guest') {
+            $query->whereNull('cart_items.user_id');
+        }
 
         if (filled($dateFrom)) {
             $query->whereDate("cart_items.{$dateField}", '>=', $dateFrom);
@@ -137,7 +157,8 @@ class CartItemAdminController extends Controller
                     $uq->where('name', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%")
                         ->orWhere('phone', 'like', "%{$search}%");
-                })->orWhereHas('variant', function ($vq) use ($search) {
+                })->orWhere('cart_items.session_id', 'like', "%{$search}%")
+                ->orWhereHas('variant', function ($vq) use ($search) {
                     $vq->where('sku', 'like', "%{$search}%")
                         ->orWhere('size', 'like', "%{$search}%")
                         ->orWhereHas('product', function ($pq) use ($search) {
@@ -153,7 +174,8 @@ class CartItemAdminController extends Controller
             $handle = fopen('php://output', 'w');
             fputcsv($handle, [
                 'Cart Item ID',
-                'Customer ID',
+                'Customer Type',
+                'Customer ID / Session',
                 'Customer Name',
                 'Customer Email',
                 'Customer Phone',
@@ -178,10 +200,11 @@ class CartItemAdminController extends Controller
 
                     fputcsv($handle, [
                         $item->id,
-                        $user?->id ?? '',
-                        $user?->name ?? 'Guest / Deleted',
-                        $user?->email ?? '',
-                        $user?->phone ?? '',
+                        $user ? 'Registered' : 'Guest',
+                        $user ? $user->id : (string) $item->session_id,
+                        $user ? $user->name : 'Guest Visitor',
+                        $user ? $user->email : 'N/A',
+                        $user ? $user->phone : 'N/A',
                         $product?->name ?? 'Product Unavailable',
                         $variant?->label() ?? '',
                         $variant?->sku ?? '',

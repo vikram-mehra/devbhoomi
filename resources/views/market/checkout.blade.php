@@ -168,57 +168,56 @@
                             @guest
                                 <div class="col-12 mb-1 pb-3 border-bottom border-light-subtle">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <label class="pro-checkout-field-label mb-0">{{ __('Email address') }} <span class="text-danger">*</span></label>
+                                        <label class="pro-checkout-field-label mb-0" for="checkoutEmailInput">{{ __('Email address') }} <span class="text-danger">*</span></label>
                                         <span class="small text-muted">{{ __('Already have an account?') }} <a href="{{ route('login') }}" class="text-primary text-decoration-none fw-semibold">{{ __('Log in') }}</a></span>
                                     </div>
-                                    <input type="email" class="pro-checkout-input w-100" name="email" required placeholder="{{ __('Email address for order confirmation & tracking') }}" value="{{ old('email') }}">
+                                    <input type="email" class="pro-checkout-input w-100 js-checkout-email-field" name="email" id="checkoutEmailInput" required placeholder="{{ __('Email address for order confirmation & tracking') }}" value="{{ old('email') }}">
+                                    <div class="js-email-validation-error text-danger small mt-1" style="display:none;"></div>
                                     <div class="form-text small text-muted mt-1 d-flex flex-wrap align-items-center gap-1">
                                         <span>{{ __('We will send your order confirmation and tracking details to this email.') }}</span>
                                     </div>
                                 </div>
                             @else
-                                <input type="hidden" name="email" value="{{ auth()->user()->email }}">
+                                <input type="hidden" name="email" id="checkoutEmailInput" value="{{ auth()->user()->email }}">
                             @endguest
                             <div class="col-md-6">
-                                <label class="pro-checkout-field-label">{{ __('Full name') }} <span class="text-danger">*</span></label>
-                                <input class="pro-checkout-input" name="name" placeholder="{{ __('Full name') }}" value="{{ old('name', auth()->user()?->name) }}">
+                                <label class="pro-checkout-field-label" for="checkoutNameInput">{{ __('Full name') }} <span class="text-danger">*</span></label>
+                                <input class="pro-checkout-input js-checkout-name-field" name="name" id="checkoutNameInput" placeholder="{{ __('Full name') }}" value="{{ old('name', auth()->user()?->name) }}">
+                                <div class="js-name-validation-error text-danger small mt-1" style="display:none;"></div>
                             </div>
                             <div class="col-md-6">
-                                <label class="pro-checkout-field-label">{{ __('Phone') }} <span class="text-danger">*</span></label>
-                                <input class="pro-checkout-input" name="phone" placeholder="{{ __('Phone') }}" value="{{ old('phone', auth()->user()?->phone) }}">
+                                <label class="pro-checkout-field-label" for="checkoutPhoneInput">{{ __('Mobile number') }} <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light text-muted fw-semibold border-end-0" style="font-size: 14px;">+91</span>
+                                    <input type="tel" inputmode="numeric" maxlength="10" class="pro-checkout-input form-control border-start-0 js-checkout-phone-field" name="phone" id="checkoutPhoneInput" required placeholder="{{ __('10-digit mobile number') }}" value="{{ old('phone', auth()->user()?->phone) }}">
+                                </div>
+                                <div class="js-phone-validation-error text-danger small mt-1" style="display:none;"></div>
                             </div>
                             <div class="col-12">
-                                <label class="pro-checkout-field-label">{{ __('Address line 1') }}</label>
-                                <input class="pro-checkout-input" name="line1" placeholder="{{ __('Street, building') }}" value="{{ old('line1') }}">
+                                <label class="pro-checkout-field-label">{{ __('Address line 1') }} <span class="text-danger">*</span></label>
+                                <input class="pro-checkout-input js-checkout-line1-field w-100" name="line1" placeholder="{{ __('Street, building, house/flat no.') }}" value="{{ old('line1') }}">
+                                <div class="js-line1-validation-error text-danger small mt-1" style="display:none;"></div>
                             </div>
                             <div class="col-12">
                                 <label class="pro-checkout-field-label">{{ __('Line 2') }} <span class="text-muted fw-normal">({{ __('optional') }})</span></label>
-                                <input class="pro-checkout-input" name="line2" placeholder="{{ __('Apartment, landmark') }}" value="{{ old('line2') }}">
+                                <input class="pro-checkout-input w-100" name="line2" placeholder="{{ __('Apartment, suite, landmark') }}" value="{{ old('line2') }}">
                             </div>
                             <div class="col-md-4">
-                                <label class="pro-checkout-field-label">{{ __('Pincode') }}</label>
-                                <input class="pro-checkout-input js-checkout-pincode-field" name="pincode" placeholder="{{ __('Pincode') }}" value="{{ old('pincode') }}" inputmode="numeric" maxlength="6">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="pro-checkout-field-label">{{ __('City') }}</label>
-                                <input class="pro-checkout-input js-checkout-city-field" name="city" placeholder="{{ __('City') }}" value="{{ old('city') }}">
-                            </div>
-                            <div class="col-md-4 position-relative">
-                                <label class="pro-checkout-field-label">{{ __('State') }} *</label>
-                                <div class="pro-custom-dropdown" id="stateDropdown">
-                                    <button type="button" class="pro-checkout-input" id="stateDropdownBtn" style="height: 38px;">
-                                        <span id="stateDropdownLabel">{{ old('state') ?: __('Select State') }}</span>
-                                        <i class="bi bi-chevron-down small text-muted"></i>
-                                    </button>
-                                    <input type="hidden" name="state" id="stateHiddenInput" value="{{ old('state') }}">
-                                    <div class="pro-custom-dropdown__menu d-none" id="stateDropdownMenu">
-                                        @foreach($states as $st)
-                                            <button type="button" class="js-state-option-btn @if((string) old('state') === (string) $st->name) active @endif" data-value="{{ $st->name }}">
-                                                {{ $st->name }}
-                                            </button>
-                                        @endforeach
+                                <label class="pro-checkout-field-label" for="checkoutPincodeInput">{{ __('Pincode') }} <span class="text-danger">*</span></label>
+                                <div class="position-relative">
+                                    <input class="pro-checkout-input js-checkout-pincode-field w-100" name="pincode" id="checkoutPincodeInput" placeholder="{{ __('6-digit Pincode') }}" value="{{ old('pincode') }}" inputmode="numeric" maxlength="6" required autocomplete="postal-code">
+                                    <div class="spinner-border spinner-border-sm text-primary position-absolute end-0 top-50 translate-middle-y me-3 d-none js-pincode-spinner" role="status">
+                                        <span class="visually-hidden">Loading...</span>
                                     </div>
                                 </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="pro-checkout-field-label" for="checkoutCityInput">{{ __('City') }} <span class="text-danger">*</span></label>
+                                <input class="pro-checkout-input js-checkout-city-field" name="city" id="checkoutCityInput" placeholder="{{ __('City') }}" value="{{ old('city') }}" readonly style="background-color: #f8fafc; cursor: not-allowed;">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="pro-checkout-field-label" for="checkoutStateInput">{{ __('State') }} <span class="text-danger">*</span></label>
+                                <input class="pro-checkout-input js-checkout-state-field" name="state" id="checkoutStateInput" placeholder="{{ __('State') }}" value="{{ old('state') }}" readonly style="background-color: #f8fafc; cursor: not-allowed;">
                             </div>
                         </div>
                     </div>
@@ -668,6 +667,10 @@ document.addEventListener('DOMContentLoaded', function () {
         body.append('coupon_code', code);
         body.append('_token', csrfToken);
         appendPincodeFields(body);
+        var em = document.getElementById('checkoutEmailInput');
+        if (em && em.value) body.append('email', em.value.trim());
+        var ph = document.getElementById('checkoutPhoneInput');
+        if (ph && ph.value) body.append('phone', ph.value.trim());
 
         return fetch(validateUrl, {
             method: 'POST',
@@ -794,47 +797,263 @@ document.addEventListener('DOMContentLoaded', function () {
             setTimeout(function () { btn.textContent = label; }, copied ? 1600 : 1800);
         });
     });
-    // Custom state dropdown logic
+    // Checkout Address, Pincode Autofill, Email & Phone Validation
     (function () {
-        var dropdown = document.getElementById('stateDropdown');
-        if (!dropdown) return;
-        var btn = document.getElementById('stateDropdownBtn');
-        var menu = document.getElementById('stateDropdownMenu');
-        var label = document.getElementById('stateDropdownLabel');
-        var hiddenInput = document.getElementById('stateHiddenInput');
-        
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            menu.classList.toggle('d-none');
-            dropdown.classList.toggle('is-open');
-        });
-        
-        document.addEventListener('click', function (e) {
-            if (!dropdown.contains(e.target)) {
-                menu.classList.add('d-none');
-                dropdown.classList.remove('is-open');
+        var form = document.getElementById('checkoutMainForm');
+        var pinInput = document.getElementById('checkoutPincodeInput');
+        var cityInput = document.getElementById('checkoutCityInput');
+        var stateInput = document.getElementById('checkoutStateInput');
+        var spinner = document.querySelector('.js-pincode-spinner');
+        var pinMsg = document.querySelector('.js-pincode-validation-msg');
+        var emailInput = document.getElementById('checkoutEmailInput');
+        var phoneInput = document.getElementById('checkoutPhoneInput');
+        var nameInput = document.getElementById('checkoutNameInput');
+        var line1Input = document.querySelector('.js-checkout-line1-field');
+
+        var emailErr = document.querySelector('.js-email-validation-error');
+        var phoneErr = document.querySelector('.js-phone-validation-error');
+        var nameErr = document.querySelector('.js-name-validation-error');
+        var line1Err = document.querySelector('.js-line1-validation-error');
+
+        function setFieldMsg(el, msg, isError) {
+            if (!el) return;
+            if (msg) {
+                el.style.display = 'block';
+                el.textContent = msg;
+                el.className = isError ? 'text-danger small mt-1' : 'text-success small mt-1';
+            } else {
+                el.style.display = 'none';
+                el.textContent = '';
             }
-        });
-        
-        menu.querySelectorAll('.js-state-option-btn').forEach(function (optionBtn) {
-            optionBtn.addEventListener('click', function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                
-                var val = optionBtn.getAttribute('data-value');
-                hiddenInput.value = val;
-                label.textContent = val;
-                
-                menu.querySelectorAll('.js-state-option-btn').forEach(function (b) {
-                    b.classList.remove('active');
-                });
-                optionBtn.classList.add('active');
-                menu.classList.add('d-none');
-                dropdown.classList.remove('is-open');
-                
-                hiddenInput.dispatchEvent(new Event('change'));
+        }
+
+        // --- Pincode Autofill Logic ---
+        var checkPincodeUrl = @json(route('pincode.check'));
+        var lastCheckedPin = '';
+        var checkingPin = false;
+
+        function lookupPincode(pin) {
+            pin = String(pin || '').replace(/\D/g, '').slice(0, 6);
+            if (pin.length !== 6) {
+                if (cityInput) cityInput.value = '';
+                if (stateInput) stateInput.value = '';
+                setFieldMsg(pinMsg, '', false);
+                return;
+            }
+            if (pin === lastCheckedPin && cityInput && cityInput.value && stateInput && stateInput.value) {
+                return;
+            }
+
+            lastCheckedPin = pin;
+            checkingPin = true;
+            if (spinner) spinner.classList.remove('d-none');
+            setFieldMsg(pinMsg, 'Checking pincode delivery...', false);
+
+            fetch(checkPincodeUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ pincode: pin }),
+                credentials: 'same-origin'
+            })
+            .then(function (r) {
+                return r.json().then(function (d) { return { ok: r.ok, data: d }; });
+            })
+            .then(function (res) {
+                checkingPin = false;
+                if (spinner) spinner.classList.add('d-none');
+                var d = res.data || {};
+                if (res.ok && d.serviceable && d.city && d.state) {
+                    if (cityInput) cityInput.value = d.city;
+                    if (stateInput) stateInput.value = d.state;
+                    setFieldMsg(pinMsg, 'Delivery available to ' + d.city + ', ' + d.state + '.', false);
+                    refreshShippingQuote();
+                } else if (res.ok && d.city && d.state) {
+                    // Location identified but might not be marked serviceable in custom table
+                    if (cityInput) cityInput.value = d.city;
+                    if (stateInput) stateInput.value = d.state;
+                    setFieldMsg(pinMsg, d.message || 'Delivery available to ' + d.city + ', ' + d.state + '.', false);
+                    refreshShippingQuote();
+                } else {
+                    if (cityInput) cityInput.value = '';
+                    if (stateInput) stateInput.value = '';
+                    setFieldMsg(pinMsg, d.message || 'Sorry, we do not deliver to this pincode yet.', true);
+                }
+            })
+            .catch(function () {
+                checkingPin = false;
+                if (spinner) spinner.classList.add('d-none');
+                setFieldMsg(pinMsg, 'Could not verify pincode. Please try again.', true);
             });
-        });
+        }
+
+        if (pinInput) {
+            pinInput.addEventListener('input', function () {
+                var cleaned = this.value.replace(/\D/g, '').slice(0, 6);
+                this.value = cleaned;
+                if (cleaned.length === 6) {
+                    lookupPincode(cleaned);
+                } else {
+                    lastCheckedPin = '';
+                    if (cityInput) cityInput.value = '';
+                    if (stateInput) stateInput.value = '';
+                    setFieldMsg(pinMsg, '', false);
+
+                    // Clear message and input in check delivery field as well
+                    document.querySelectorAll('#checkoutMainForm .pro-pincode-check').forEach(function (wrap) {
+                        var wrapMsg = wrap.querySelector('.js-pincode-msg');
+                        if (wrapMsg) {
+                            wrapMsg.hidden = true;
+                            wrapMsg.textContent = '';
+                            wrapMsg.classList.remove('is-ok', 'is-bad');
+                        }
+                        var wrapInput = wrap.querySelector('.js-pincode-input');
+                        if (wrapInput && wrapInput.value !== cleaned) {
+                            wrapInput.value = cleaned;
+                        }
+                    });
+                }
+            });
+            pinInput.addEventListener('blur', function () {
+                var cleaned = this.value.replace(/\D/g, '').slice(0, 6);
+                if (cleaned.length > 0 && cleaned.length < 6) {
+                    setFieldMsg(pinMsg, 'Please enter a complete 6-digit pincode.', true);
+                } else if (cleaned.length === 6 && (!cityInput || !cityInput.value)) {
+                    lookupPincode(cleaned);
+                }
+            });
+            // If pincode already pre-filled on load (e.g. after redirect or saved draft)
+            if (pinInput.value && pinInput.value.replace(/\D/g, '').length === 6) {
+                lookupPincode(pinInput.value);
+            }
+        }
+
+        // --- Phone Validation Logic ---
+        function validatePhone(showMsg) {
+            if (!phoneInput) return true;
+            var val = phoneInput.value.replace(/\D/g, '');
+            if (val.length === 0) {
+                if (showMsg) setFieldMsg(phoneErr, 'Please enter your mobile number.', true);
+                return false;
+            }
+            if (val.length !== 10 || !/^[6-9]\d{9}$/.test(val)) {
+                if (showMsg) setFieldMsg(phoneErr, 'Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.', true);
+                return false;
+            }
+            setFieldMsg(phoneErr, '', false);
+            return true;
+        }
+
+        if (phoneInput) {
+            phoneInput.addEventListener('input', function () {
+                this.value = this.value.replace(/\D/g, '').slice(0, 10);
+                if (this.value.length === 10) {
+                    validatePhone(true);
+                } else {
+                    setFieldMsg(phoneErr, '', false);
+                }
+            });
+            phoneInput.addEventListener('blur', function () {
+                validatePhone(true);
+            });
+        }
+
+        // --- Email Validation Logic ---
+        function validateEmail(showMsg) {
+            if (!emailInput || emailInput.type === 'hidden') return true;
+            var val = emailInput.value.trim();
+            if (val.length === 0) {
+                if (showMsg) setFieldMsg(emailErr, 'Please enter your email address for order confirmation.', true);
+                return false;
+            }
+            var emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+            if (!emailRegex.test(val)) {
+                if (showMsg) setFieldMsg(emailErr, 'Please enter a valid email address (e.g. name@example.com).', true);
+                return false;
+            }
+            setFieldMsg(emailErr, '', false);
+            return true;
+        }
+
+        if (emailInput && emailInput.type !== 'hidden') {
+            emailInput.addEventListener('blur', function () {
+                validateEmail(true);
+            });
+            emailInput.addEventListener('input', function () {
+                if (emailErr && emailErr.style.display !== 'none') {
+                    validateEmail(false);
+                }
+            });
+        }
+
+        // --- Form Submission Validation ---
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                var selectedSavedAddress = form.querySelector('input[name="address_id"]:checked');
+                var isUsingSaved = selectedSavedAddress && selectedSavedAddress.value !== '';
+
+                var hasError = false;
+                var firstInvalidEl = null;
+
+                // Always validate email for guest
+                if (emailInput && emailInput.type !== 'hidden') {
+                    if (!validateEmail(true)) {
+                        hasError = true;
+                        firstInvalidEl = firstInvalidEl || emailInput;
+                    }
+                }
+
+                if (!isUsingSaved) {
+                    // Validate Name
+                    if (nameInput && !nameInput.value.trim()) {
+                        setFieldMsg(nameErr, 'Please enter your full name.', true);
+                        hasError = true;
+                        firstInvalidEl = firstInvalidEl || nameInput;
+                    } else if (nameErr) {
+                        setFieldMsg(nameErr, '', false);
+                    }
+
+                    // Validate Mobile
+                    if (!validatePhone(true)) {
+                        hasError = true;
+                        firstInvalidEl = firstInvalidEl || phoneInput;
+                    }
+
+                    // Validate Line 1
+                    if (line1Input && !line1Input.value.trim()) {
+                        setFieldMsg(line1Err, 'Please enter your street address / house no.', true);
+                        hasError = true;
+                        firstInvalidEl = firstInvalidEl || line1Input;
+                    } else if (line1Err) {
+                        setFieldMsg(line1Err, '', false);
+                    }
+
+                    // Validate Pincode
+                    var pVal = pinInput ? pinInput.value.replace(/\D/g, '') : '';
+                    if (pVal.length !== 6) {
+                        setFieldMsg(pinMsg, 'Please enter a valid 6-digit delivery pincode.', true);
+                        hasError = true;
+                        firstInvalidEl = firstInvalidEl || pinInput;
+                    } else if (!cityInput || !cityInput.value.trim() || !stateInput || !stateInput.value.trim()) {
+                        setFieldMsg(pinMsg, 'Valid city and state could not be loaded for this pincode.', true);
+                        hasError = true;
+                        firstInvalidEl = firstInvalidEl || pinInput;
+                    }
+                }
+
+                if (hasError) {
+                    e.preventDefault();
+                    if (firstInvalidEl) {
+                        firstInvalidEl.focus();
+                        firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                }
+            });
+        }
     })();
 });
 </script>

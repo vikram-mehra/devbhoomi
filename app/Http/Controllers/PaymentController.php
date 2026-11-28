@@ -14,11 +14,6 @@ use Illuminate\Support\Str;
 
 class PaymentController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('auth');
-    }
-
     public function razorpay(Order $order)
     {
         if (\App\Services\HolidayModeService::isEnabled()) {
@@ -43,11 +38,11 @@ class PaymentController extends Controller
 
         $key = config('services.razorpay.key');
 
-        $order->loadMissing('address', 'user');
+        $order->loadMissing('address', 'shippingAddress', 'user');
         $prefill = [
-            'name' => (string) ($order->address?->name ?? $order->user?->name ?? ''),
-            'email' => (string) ($order->user?->email ?? ''),
-            'contact' => preg_replace('/\D/', '', (string) ($order->address?->phone ?? $order->user?->phone ?? '')),
+            'name' => (string) ($order->customer_name ?: $order->shippingAddress?->name ?: $order->address?->name ?: $order->user?->name ?: ''),
+            'email' => (string) ($order->customer_email ?: $order->shippingAddress?->email ?: $order->user?->email ?: ''),
+            'contact' => preg_replace('/\D/', '', (string) ($order->customer_phone ?: $order->shippingAddress?->phone ?: $order->address?->phone ?: $order->user?->phone ?: '')),
         ];
 
         return view('market.pay-razorpay', compact('order', 'payable', 'key', 'prefill'));
@@ -187,7 +182,22 @@ class PaymentController extends Controller
 
     protected function authorizeOrder(Order $order): void
     {
-        abort_unless((int) $order->user_id === (int) auth()->id(), 403);
+        if (auth()->check()) {
+            if ($order->user_id && (int) $order->user_id === (int) auth()->id()) {
+                return;
+            }
+        }
+
+        $guestOrderId = session('guest_order_id');
+        $guestOrderIds = session('guest_order_ids', []);
+        if ($guestOrderId && (int) $guestOrderId === (int) $order->id) {
+            return;
+        }
+        if (in_array((int) $order->id, array_map('intval', (array) $guestOrderIds), true)) {
+            return;
+        }
+
+        abort(403);
     }
 
     protected function orderIsPayable(Order $order): bool

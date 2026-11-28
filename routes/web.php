@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\MenuItemAdminController;
 use App\Http\Controllers\Admin\CouponAdminController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\OrderAdminController;
+use App\Http\Controllers\Admin\CartItemAdminController;
 use App\Http\Controllers\Admin\CourierShipmentController;
 use App\Http\Controllers\Admin\CourierPartnerAdminController;
 use App\Http\Controllers\Admin\ProductAdminController;
@@ -133,26 +134,27 @@ Route::post('/email/verify/resend', [EmailVerificationController::class, 'resend
 Route::get('/admin/login', [AdminLoginController::class, 'showLoginForm'])->name('admin.login');
 Route::post('/admin/login', [AdminLoginController::class, 'login'])->name('admin.login.submit');
 
+Route::middleware('not.holiday')->group(function () {
+    Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+    Route::post('/checkout/validate-coupon', [CheckoutController::class, 'validateCoupon'])->name('checkout.validate-coupon');
+    Route::post('/checkout/remove-coupon', [CheckoutController::class, 'removeCoupon'])->name('checkout.remove-coupon');
+    Route::post('/checkout/quote-shipping', [CheckoutController::class, 'quoteShipping'])->name('checkout.quote-shipping');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+
+    Route::post('/pay/razorpay/dummy/{order}', [PaymentController::class, 'razorpayDummyComplete'])->name('pay.razorpay.dummy');
+    Route::get('/pay/razorpay/{order}', [PaymentController::class, 'razorpay'])->name('pay.razorpay');
+    Route::post('/pay/razorpay/verify', [PaymentController::class, 'razorpayVerify'])->name('pay.razorpay.verify');
+    Route::post('/pay/razorpay/order/{order}', [PaymentController::class, 'createRazorpayOrder'])->name('pay.razorpay.order');
+});
+Route::post('/pay/razorpay/abandon/{order}', [PaymentController::class, 'razorpayAbandon'])->name('pay.razorpay.abandon');
+
+Route::get('/track-order', [OrderTrackingController::class, 'show'])->name('orders.track');
+Route::post('/track-order', [OrderTrackingController::class, 'lookup'])->middleware('throttle:8,1')->name('orders.track.lookup');
+
+Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+
 Route::middleware(['auth', 'verified.email'])->group(function () {
-    Route::middleware('not.holiday')->group(function () {
-        Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
-        Route::post('/checkout/validate-coupon', [CheckoutController::class, 'validateCoupon'])->name('checkout.validate-coupon');
-        Route::post('/checkout/remove-coupon', [CheckoutController::class, 'removeCoupon'])->name('checkout.remove-coupon');
-        Route::post('/checkout/quote-shipping', [CheckoutController::class, 'quoteShipping'])->name('checkout.quote-shipping');
-        Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
-
-        Route::post('/pay/razorpay/dummy/{order}', [PaymentController::class, 'razorpayDummyComplete'])->name('pay.razorpay.dummy');
-        Route::get('/pay/razorpay/{order}', [PaymentController::class, 'razorpay'])->name('pay.razorpay');
-        Route::post('/pay/razorpay/verify', [PaymentController::class, 'razorpayVerify'])->name('pay.razorpay.verify');
-        Route::post('/pay/razorpay/order/{order}', [PaymentController::class, 'createRazorpayOrder'])->name('pay.razorpay.order');
-    });
-    Route::post('/pay/razorpay/abandon/{order}', [PaymentController::class, 'razorpayAbandon'])->name('pay.razorpay.abandon');
-
-    Route::get('/track-order', [OrderTrackingController::class, 'show'])->name('orders.track');
-    Route::post('/track-order', [OrderTrackingController::class, 'lookup'])->middleware('throttle:8,1')->name('orders.track.lookup');
-
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
-    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/return', [ReturnRequestController::class, 'store'])->name('orders.return');
 
     Route::get('/wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
@@ -292,6 +294,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('/orders', [OrderAdminController::class, 'index'])->name('orders.index');
     Route::get('/orders/export', [OrderAdminController::class, 'export'])->name('orders.export');
+    Route::get('/cart-items', [CartItemAdminController::class, 'index'])->name('cart-items.index');
+    Route::get('/cart-items/export', [CartItemAdminController::class, 'export'])->name('cart-items.export');
     Route::post('/orders/bulk-status', [OrderAdminController::class, 'bulkUpdateStatus'])->name('orders.bulk-status');
     Route::post('/orders/bulk-shipping', [OrderAdminController::class, 'bulkUpdateShipping'])->name('orders.bulk-shipping');
     Route::post('/orders/shipments', [CourierShipmentController::class, 'store'])->middleware('throttle:20,1')->name('orders.shipments.store');

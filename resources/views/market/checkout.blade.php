@@ -160,16 +160,32 @@
                         </div>
                     @endif
 
-                    <div id="pro-checkout-new-address" class="pro-checkout-new-address mt-4 pt-4 border-top border-light-subtle @if($addresses->isNotEmpty() && ! $showNewAddressForm) d-none @endif" @if($addresses->isNotEmpty() && ! $showNewAddressForm) hidden @endif>
-                        <p class="small text-muted mb-3">{{ __('Fill below only if you are not using a saved address above.') }}</p>
+                    <div id="pro-checkout-new-address" class="pro-checkout-new-address @if($addresses->isNotEmpty()) mt-4 pt-4 border-top border-light-subtle @endif @if($addresses->isNotEmpty() && ! $showNewAddressForm) d-none @endif" @if($addresses->isNotEmpty() && ! $showNewAddressForm) hidden @endif>
+                        @if($addresses->isNotEmpty())
+                            <p class="small text-muted mb-3">{{ __('Fill below only if you are not using a saved address above.') }}</p>
+                        @endif
                         <div class="row g-3">
+                            @guest
+                                <div class="col-12 mb-1 pb-3 border-bottom border-light-subtle">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label class="pro-checkout-field-label mb-0">{{ __('Email address') }} <span class="text-danger">*</span></label>
+                                        <span class="small text-muted">{{ __('Already have an account?') }} <a href="{{ route('login') }}" class="text-primary text-decoration-none fw-semibold">{{ __('Log in') }}</a></span>
+                                    </div>
+                                    <input type="email" class="pro-checkout-input w-100" name="email" required placeholder="{{ __('Email address for order confirmation & tracking') }}" value="{{ old('email') }}">
+                                    <div class="form-text small text-muted mt-1 d-flex flex-wrap align-items-center gap-1">
+                                        <span>{{ __('We will send your order confirmation and tracking details to this email.') }}</span>
+                                    </div>
+                                </div>
+                            @else
+                                <input type="hidden" name="email" value="{{ auth()->user()->email }}">
+                            @endguest
                             <div class="col-md-6">
-                                <label class="pro-checkout-field-label">{{ __('Full name') }}</label>
-                                <input class="pro-checkout-input" name="name" placeholder="{{ __('Full name') }}" value="{{ old('name', auth()->user()->name) }}">
+                                <label class="pro-checkout-field-label">{{ __('Full name') }} <span class="text-danger">*</span></label>
+                                <input class="pro-checkout-input" name="name" placeholder="{{ __('Full name') }}" value="{{ old('name', auth()->user()?->name) }}">
                             </div>
                             <div class="col-md-6">
-                                <label class="pro-checkout-field-label">{{ __('Phone') }}</label>
-                                <input class="pro-checkout-input" name="phone" placeholder="{{ __('Phone') }}" value="{{ old('phone') }}">
+                                <label class="pro-checkout-field-label">{{ __('Phone') }} <span class="text-danger">*</span></label>
+                                <input class="pro-checkout-input" name="phone" placeholder="{{ __('Phone') }}" value="{{ old('phone', auth()->user()?->phone) }}">
                             </div>
                             <div class="col-12">
                                 <label class="pro-checkout-field-label">{{ __('Address line 1') }}</label>

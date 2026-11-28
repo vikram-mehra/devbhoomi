@@ -17,10 +17,11 @@
                 <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
                     <div>
                         <div class="fw-semibold">{{ $shipment->partnerLabel() }}</div>
-                        <div class="small text-muted">AWB: {{ $shipment->trackingNumber() ?: '—' }} · {{ $shipment->statusLabel() }}</div>
+                        <div class="small text-muted">AWB: {{ $shipment->trackingNumber() ?: ($shipment->order?->tracking_id ?: '—') }} · {{ $shipment->statusLabel() }}</div>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <form method="post" action="{{ route('admin.orders.shipments.track', $order) }}">@csrf
+                            <input type="hidden" name="shipment_id" value="{{ $shipment->id }}">
                             <button class="btn btn-sm btn-outline-primary" type="submit">{{ __('Track') }}</button>
                         </form>
                         @if($shipment->status === \App\Enums\ShipmentStatus::FAILED)
@@ -30,6 +31,7 @@
                         @endif
                         @if($shipment->isActive())
                             <form method="post" action="{{ route('admin.orders.shipments.cancel', $order) }}" onsubmit="return confirm('Cancel this shipment?');">@csrf
+                                <input type="hidden" name="shipment_id" value="{{ $shipment->id }}">
                                 <button class="btn btn-sm btn-outline-danger" type="submit">{{ __('Cancel') }}</button>
                             </form>
                         @endif

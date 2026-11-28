@@ -45,19 +45,11 @@
                     {{ __('Checkout Paused') }}
                 </button>
             @else
-                @auth
-                    <a href="{{ route('checkout.index') }}"
-                        class="btn btn-primary w-100 rounded-pill py-2 fw-semibold mb-2 shadow-sm d-flex align-items-center justify-content-center gap-1">
-                        {{ __('Proceed to checkout') }}
-                        <i class="bi bi-arrow-right-short fs-5 transition-arrow"></i>
-                    </a>
-                @else
-                    <a href="{{ route('checkout.index') }}"
-                        class="btn btn-primary w-100 rounded-pill py-2 fw-semibold mb-2 shadow-sm d-flex align-items-center justify-content-center gap-1">
-                        {{ __('Login to checkout') }}
-                        <i class="bi bi-arrow-right-short fs-5 transition-arrow"></i>
-                    </a>
-                @endauth
+                <a href="{{ route('checkout.index') }}"
+                    class="btn btn-primary w-100 rounded-pill py-2 fw-semibold mb-2 shadow-sm d-flex align-items-center justify-content-center gap-1">
+                    {{ __('Proceed to checkout') }}
+                    <i class="bi bi-arrow-right-short fs-5 transition-arrow"></i>
+                </a>
             @endif
         </div>
     </div>

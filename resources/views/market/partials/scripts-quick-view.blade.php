@@ -284,7 +284,41 @@
                     variantsList.appendChild(pill);
                 });
                 
-                var defaultSelected = variants.find(qvIsBuyable) || variants[0];
+                function qvParseSizeWeight(sizeStr) {
+                    if (!sizeStr) return 0;
+                    var s = String(sizeStr).trim().toLowerCase();
+                    var m = s.match(/^([\d.]+)\s*(kg|kgs|k\.g\.)\b/);
+                    if (m) return parseFloat(m[1]) * 1000;
+                    m = s.match(/^([\d.]+)\s*(g|gm|gms|gram|grams)\b/);
+                    if (m) return parseFloat(m[1]);
+                    m = s.match(/^([\d.]+)\s*(l|ltr|litre|liter|litres|liters)\b/);
+                    if (m) return parseFloat(m[1]) * 1000;
+                    m = s.match(/^([\d.]+)\s*(ml|millilitre|milliliter)\b/);
+                    if (m) return parseFloat(m[1]);
+                    var clothingRanks = {
+                        'xs': 10, 's': 20, 'm': 30, 'l': 40, 'xl': 50,
+                        '2xl': 60, 'xxl': 60, '3xl': 70, 'xxxl': 70, '4xl': 80, '5xl': 90
+                    };
+                    if (clothingRanks[s]) return clothingRanks[s];
+                    m = s.match(/^([\d.]+)/);
+                    if (m) return parseFloat(m[1]);
+                    return 0;
+                }
+
+                var initialVariantId = btn.getAttribute('data-qv-variant');
+                var defaultSelected = null;
+                if (initialVariantId) {
+                    defaultSelected = variants.find(function(v) { return String(v.id) === String(initialVariantId); });
+                }
+                if (!defaultSelected) {
+                    var sortedQv = variants.slice().sort(function(a, b) {
+                        var wa = qvParseSizeWeight(a.size);
+                        var wb = qvParseSizeWeight(b.size);
+                        if (wa !== wb) return wb - wa;
+                        return (parseFloat(b.effectivePrice) || 0) - (parseFloat(a.effectivePrice) || 0);
+                    });
+                    defaultSelected = sortedQv.find(qvIsBuyable) || sortedQv[0];
+                }
                 if (defaultSelected) {
                     var pills = variantsList.querySelectorAll('button');
                     var defIdx = variants.indexOf(defaultSelected);

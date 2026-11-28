@@ -10,6 +10,7 @@ use App\Services\Courier\CourierManager;
 use App\Services\Courier\DTOs\BulkShipmentResult;
 use App\Services\Courier\Exceptions\CourierException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class CourierShipmentController extends Controller
@@ -47,9 +48,10 @@ class CourierShipmentController extends Controller
         return view('admin.orders.shipment', compact('order'));
     }
 
-    public function track(Order $order, CourierManager $manager): RedirectResponse
+    public function track(Request $request, Order $order, CourierManager $manager): RedirectResponse
     {
-        $shipment = $order->latestShipment;
+        $shipment = ($request->filled('shipment_id') ? $order->shipments()->find($request->shipment_id) : null)
+            ?: $order->latestShipment;
         if (! $shipment) {
             return back()->with('warning', 'No shipment found for this order.');
         }
@@ -60,14 +62,15 @@ class CourierShipmentController extends Controller
             return back()->with('warning', $e->getMessage());
         }
 
-        return back()->with('status', $result->success
+        return back()->with($result->success ? 'status' : 'warning', $result->success
             ? 'Tracking updated: '.($result->status ?: 'ok')
             : ($result->message ?: 'Tracking failed.'));
     }
 
-    public function cancel(Order $order, CourierManager $manager): RedirectResponse
+    public function cancel(Request $request, Order $order, CourierManager $manager): RedirectResponse
     {
-        $shipment = $order->latestShipment;
+        $shipment = ($request->filled('shipment_id') ? $order->shipments()->find($request->shipment_id) : null)
+            ?: $order->latestShipment;
         if (! $shipment) {
             return back()->with('warning', 'No shipment found for this order.');
         }

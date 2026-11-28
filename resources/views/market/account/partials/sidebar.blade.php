@@ -1,8 +1,9 @@
 @php
     $u = auth()->user();
-    $initial = strtoupper(mb_substr(trim($u->name ?: $u->email), 0, 1));
+    $initial = $u ? strtoupper(mb_substr(trim($u->name ?: $u->email), 0, 1)) : 'G';
 @endphp
 <div class="account-dash__sidebar shadow-sm">
+    @if($u)
     <div class="account-dash__profile account-dash__profile--top">
         <div class="account-dash__profile-avatar">
             @if($u->avatarUrl())
@@ -19,6 +20,7 @@
             @endif
         </div>
     </div>
+    @endif
     <nav class="account-dash__nav" aria-label="{{ __('Account menu') }}">
         <a href="{{ route('account.dashboard') }}" class="account-dash__nav-link @if(request()->routeIs('account.dashboard')) is-active @endif">
             <span class="account-dash__nav-ico" aria-hidden="true"><i class="bi bi-house-door"></i></span>

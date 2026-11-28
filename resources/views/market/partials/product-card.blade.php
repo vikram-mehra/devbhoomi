@@ -4,8 +4,7 @@
     @php
         $listing = !empty($listing);
         [$url1, $url2] = $product->cardImageUrls();
-        $v = $product->variants->sortBy('id')->first(fn($x) => $x->isBuyable())
-            ?? $product->variants->sortBy('id')->first();
+        $v = $product->defaultVariant($product->variants);
         $price = $v ? $v->effectivePrice() : (float) ($product->base_price ?? 0);
         $flash = $product->flashSale;
         $vendorName = $product->vendor->shop_name ?? optional($product->menuItem)->title ?? __('Shop');

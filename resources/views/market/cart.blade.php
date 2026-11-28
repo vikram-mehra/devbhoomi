@@ -271,11 +271,7 @@ input.js-cart-qty-input {
                             <i class="bi bi-lock-fill me-1"></i> {{ __('Checkout Paused (Holiday)') }}
                         </button>
                     @else
-                        @auth
-                            <a href="{{ route('checkout.index') }}" class="btn btn-primary w-100 py-3 rounded-pill fw-bold text-uppercase shadow-sm hover-up">{{ __('Proceed to checkout') }}</a>
-                        @else
-                            <a href="{{ route('checkout.index') }}" class="btn btn-primary w-100 py-3 rounded-pill fw-bold text-uppercase shadow-sm hover-up">{{ __('Login to checkout') }}</a>
-                        @endauth
+                        <a href="{{ route('checkout.index') }}" class="btn btn-primary w-100 py-3 rounded-pill fw-bold text-uppercase shadow-sm hover-up">{{ __('Proceed to checkout') }}</a>
                     @endif
                 </div>
             </div>

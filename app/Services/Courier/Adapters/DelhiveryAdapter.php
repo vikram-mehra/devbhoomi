@@ -119,9 +119,48 @@ class DelhiveryAdapter extends AbstractCourierAdapter
         );
     }
 
+    public function client(): DelhiveryClient
+    {
+        return $this->client;
+    }
+
+    public function trackByOrderNumber(string $orderNumber): TrackingResult
+    {
+        try {
+            $response = $this->client->trackByRefNo($orderNumber);
+        } catch (\Throwable $e) {
+            return new TrackingResult(false, null, null, null, null, $this->safeMessage($e));
+        }
+
+        $shipment = $response['ShipmentData'][0]['Shipment'] ?? $response['Shipment'] ?? null;
+        if (! is_array($shipment)) {
+            return new TrackingResult(false, null, null, null, null, 'Shipment not found on Delhivery.', [], $response);
+        }
+
+        $awb = (string) ($shipment['AWB'] ?? '');
+        $statusName = (string) data_get($shipment, 'Status.Status', '');
+        $statusType = (string) data_get($shipment, 'Status.StatusType', '');
+
+        return new TrackingResult(
+            true,
+            $awb,
+            $this->normalizeTrackingStatus($statusName, $statusType),
+            $statusName,
+            (string) data_get($shipment, 'Status.StatusLocation', ''),
+            null,
+            $this->mapScanEvents($shipment),
+            $response
+        );
+    }
+
     public function generateLabel(Shipment $shipment): LabelResult
     {
         $awb = $shipment->trackingNumber();
+        if (! $awb && $shipment->order?->tracking_id) {
+            $awb = trim((string) $shipment->order->tracking_id);
+            $shipment->update(['awb' => $awb, 'tracking_number' => $awb]);
+        }
+
         if (! $awb) {
             return new LabelResult(false, null, 'Missing AWB.');
         }
@@ -461,9 +500,49 @@ class DelhiveryAdapter extends AbstractCourierAdapter
 
         $status = strtolower((string) ($package['status'] ?? ''));
         $awb = trim((string) ($package['waybill'] ?? $package['Waybill'] ?? ''));
-        $remark = (string) ($package['remarks'] ?? $package['remark'] ?? $package['rmk'] ?? '');
+
+        $rawRemarks = $package['remarks'] ?? $package['remark'] ?? $package['rmk'] ?? '';
+        if (is_array($rawRemarks)) {
+            $remark = implode(', ', array_filter(array_map('strval', $rawRemarks)));
+        } else {
+            $remark = trim((string) $rawRemarks);
+        }
         if ($remark === '') {
             $remark = (string) ($response['rmk'] ?? $response['remark'] ?? '');
+        }
+
+        $isDuplicate = str_contains(strtolower($remark), 'duplicate order')
+            || str_contains(strtolower($remark), 'duplicate ref');
+
+        if ($isDuplicate) {
+            if ($awb !== '') {
+                Log::channel('courier')->info('Delhivery duplicate order detected, adopting existing waybill.', [
+                    'order_id' => $request->orderId,
+                    'order_number' => $request->orderNumber,
+                    'awb' => $awb,
+                ]);
+
+                return ShipmentResult::ok($request->orderId, $request->orderNumber, $awb, $response, $awb);
+            }
+
+            try {
+                $trackRes = $this->client->trackByRefNo($request->orderNumber);
+                $existingAwb = trim((string) data_get($trackRes, 'ShipmentData.0.Shipment.AWB', ''));
+                if ($existingAwb !== '') {
+                    Log::channel('courier')->info('Delhivery duplicate order resolved via ref tracking.', [
+                        'order_id' => $request->orderId,
+                        'order_number' => $request->orderNumber,
+                        'awb' => $existingAwb,
+                    ]);
+
+                    return ShipmentResult::ok($request->orderId, $request->orderNumber, $existingAwb, $trackRes, $existingAwb);
+                }
+            } catch (\Throwable $e) {
+                Log::channel('courier')->warning('Failed to lookup duplicate order by ref on Delhivery.', [
+                    'order_number' => $request->orderNumber,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         if ($awb === '' || in_array($status, ['fail', 'failed', 'error'], true)) {
@@ -512,13 +591,29 @@ class DelhiveryAdapter extends AbstractCourierAdapter
      */
     protected function mapScanEvents(array $shipment): array
     {
-        $scans = data_get($shipment, 'Scans.ScanDetail', []);
-        if (isset($scans['ScanDateTime'])) {
-            $scans = [$scans];
+        $rawScans = $shipment['Scans'] ?? data_get($shipment, 'Scans.ScanDetail', []);
+        $scans = [];
+
+        if (is_array($rawScans)) {
+            if (isset($rawScans['ScanDateTime']) || isset($rawScans['Scan'])) {
+                $scans = [$rawScans];
+            } elseif (isset($rawScans['ScanDetail']) && is_array($rawScans['ScanDetail'])) {
+                $scans = [$rawScans['ScanDetail']];
+            } else {
+                foreach ($rawScans as $item) {
+                    if (is_array($item)) {
+                        if (isset($item['ScanDetail']) && is_array($item['ScanDetail'])) {
+                            $scans[] = $item['ScanDetail'];
+                        } elseif (isset($item['ScanDateTime']) || isset($item['Scan'])) {
+                            $scans[] = $item;
+                        }
+                    }
+                }
+            }
         }
 
         $events = [];
-        foreach (is_array($scans) ? $scans : [] as $scan) {
+        foreach ($scans as $scan) {
             if (! is_array($scan)) {
                 continue;
             }
@@ -563,6 +658,10 @@ class DelhiveryAdapter extends AbstractCourierAdapter
             return 'Delhivery could not match pickup warehouse'
                 .($warehouse !== '' ? ' ['.$warehouse.']' : '')
                 .'. Set DELHIVERY_WAREHOUSE to the exact name in the Delhivery dashboard (case-sensitive), or register that warehouse first. Original: '.$message;
+        }
+
+        if (stripos($message, 'duplicate order') !== false) {
+            return 'Delhivery reported duplicate order ID. This order already exists in Delhivery.';
         }
 
         return $message;

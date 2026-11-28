@@ -204,4 +204,93 @@ class Product extends Model
 
         return [$url1, $url2];
     }
+
+    /**
+     * Parse numeric weight in grams from variant size string (e.g. "5kg" => 5000, "500gm" => 500).
+     */
+    public static function parseSizeWeight(?string $size): float
+    {
+        if ($size === null || trim($size) === '') {
+            return 0.0;
+        }
+
+        $s = strtolower(trim($size));
+
+        if (preg_match('/^([\d.]+)\s*(kg|kgs|k\.g\.)\b/i', $s, $m)) {
+            return ((float) $m[1]) * 1000.0;
+        }
+
+        if (preg_match('/^([\d.]+)\s*(g|gm|gms|gram|grams)\b/i', $s, $m)) {
+            return (float) $m[1];
+        }
+
+        if (preg_match('/^([\d.]+)\s*(l|ltr|litre|liter|litres|liters)\b/i', $s, $m)) {
+            return ((float) $m[1]) * 1000.0;
+        }
+
+        if (preg_match('/^([\d.]+)\s*(ml|millilitre|milliliter)\b/i', $s, $m)) {
+            return (float) $m[1];
+        }
+
+        $clothingRanks = [
+            'xs' => 10, 's' => 20, 'm' => 30, 'l' => 40, 'xl' => 50,
+            '2xl' => 60, 'xxl' => 60, '3xl' => 70, 'xxxl' => 70, '4xl' => 80, '5xl' => 90,
+        ];
+        if (isset($clothingRanks[$s])) {
+            return (float) $clothingRanks[$s];
+        }
+
+        if (preg_match('/^([\d.]+)/', $s, $m)) {
+            return (float) $m[1];
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * Determine the default selected variant for product cards and PDP.
+     * Orders variants from highest size/weight to lowest:
+     * - Selects the highest variant that is buyable (in stock).
+     * - If highest is out of stock (e.g. 5kg, 2kg, or 1kg), selects the next highest buyable (e.g. 500gm).
+     * - If all variants are out of stock, selects the highest variant overall.
+     */
+    public function defaultVariant(?iterable $variants = null): ?ProductVariant
+    {
+        $vars = $variants !== null
+            ? collect($variants)
+            : ($this->relationLoaded('variants') ? $this->variants : $this->variants()->get());
+
+        if ($vars->isEmpty()) {
+            return null;
+        }
+
+        $activeVars = $vars->filter(fn ($v) => $v->isActiveStatus())->values();
+        if ($activeVars->isEmpty()) {
+            $activeVars = $vars->values();
+        }
+
+        // Sort from highest size/weight to lowest (e.g. 5kg > 2kg > 1kg > 500gm)
+        $sortedDesc = $activeVars->sort(function ($a, $b) {
+            $wa = self::parseSizeWeight($a->size);
+            $wb = self::parseSizeWeight($b->size);
+            if ($wa !== $wb) {
+                return $wb <=> $wa; // Highest weight first
+            }
+            $pa = (float) $a->effectivePrice();
+            $pb = (float) $b->effectivePrice();
+            if ($pa !== $pb) {
+                return $pb <=> $pa; // Highest price first
+            }
+            return $a->id <=> $b->id;
+        })->values();
+
+        // 1. Highest variant that is in stock (buyable)
+        $highestBuyable = $sortedDesc->first(fn ($v) => $v->isBuyable());
+        if ($highestBuyable) {
+            return $highestBuyable;
+        }
+
+        // 2. If all out of stock, default to highest variant overall
+        return $sortedDesc->first();
+    }
 }

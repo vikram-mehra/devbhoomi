@@ -89,13 +89,7 @@ class CartController extends Controller
                 return redirect()->route('cart.index')->with('error', \App\Services\HolidayModeService::message());
             }
 
-            if (auth()->check()) {
-                return redirect()->route('checkout.index');
-            }
-
-            $request->session()->put('url.intended', route('checkout.index'));
-
-            return redirect()->route('login');
+            return redirect()->route('checkout.index');
         }
 
         if ($request->wantsJson()) {

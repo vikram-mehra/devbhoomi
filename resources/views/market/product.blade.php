@@ -159,7 +159,7 @@
         $isSareeCategory = $product->menuItem?->isColorOnlyMenu() ?? false;
         /** Saree: never show size row on PDP (even if legacy variants still have size values). */
         $showSizeOnPdp = $useSizePills && ! $isSareeCategory;
-        $defaultVariant = $activeVariants->first(fn ($v) => $v->isBuyable()) ?? $activeVariants->first();
+        $defaultVariant = $product->defaultVariant($activeVariants);
         $variantPayload = $activeVariants->map(fn ($v) => [
             'id' => $v->id,
             'color' => (string) ($v->color ?? ''),
@@ -316,7 +316,7 @@
                                     $pillBuyable = $v->isBuyable();
                                 @endphp
                                 <button type="button"
-                                    class="pro-pdp-size-pill {{ ! $pillBuyable ? 'is-disabled' : '' }} @if($pdpColorFirst && ! $showPill) d-none @endif"
+                                    class="pro-pdp-size-pill {{ $defaultVariant && $v->id === $defaultVariant->id ? 'is-active' : '' }} {{ ! $pillBuyable ? 'is-disabled' : '' }} @if($pdpColorFirst && ! $showPill) d-none @endif"
                                     data-variant-id="{{ $v->id }}"
                                     data-color="{{ $v->color ?? '' }}"
                                     data-size="{{ $v->size ?? '' }}"
@@ -704,8 +704,29 @@
         function applyColorFilter() {
             if (!sizeGroup || !colorGroup) return;
             var c = selectedColor();
-            var firstBuyableId = null;
-            var firstVisibleId = null;
+
+            function parseSizeWeight(sizeStr) {
+                if (!sizeStr) return 0;
+                var s = String(sizeStr).trim().toLowerCase();
+                var m = s.match(/^([\d.]+)\s*(kg|kgs|k\.g\.)\b/);
+                if (m) return parseFloat(m[1]) * 1000;
+                m = s.match(/^([\d.]+)\s*(g|gm|gms|gram|grams)\b/);
+                if (m) return parseFloat(m[1]);
+                m = s.match(/^([\d.]+)\s*(l|ltr|litre|liter|litres|liters)\b/);
+                if (m) return parseFloat(m[1]) * 1000;
+                m = s.match(/^([\d.]+)\s*(ml|millilitre|milliliter)\b/);
+                if (m) return parseFloat(m[1]);
+                var clothingRanks = {
+                    'xs': 10, 's': 20, 'm': 30, 'l': 40, 'xl': 50,
+                    '2xl': 60, 'xxl': 60, '3xl': 70, 'xxxl': 70, '4xl': 80, '5xl': 90
+                };
+                if (clothingRanks[s]) return clothingRanks[s];
+                m = s.match(/^([\d.]+)/);
+                if (m) return parseFloat(m[1]);
+                return 0;
+            }
+
+            var visibleMatches = [];
             sizeGroup.querySelectorAll('.pro-pdp-size-pill').forEach(function (btn) {
                 var size = btn.getAttribute('data-size') || '';
                 var match = findVariantByColorSize(c, size);
@@ -723,8 +744,12 @@
                         btn.setAttribute('aria-disabled', 'true');
                         btn.setAttribute('title', msgOut);
                     }
-                    if (!firstVisibleId) firstVisibleId = String(match.id);
-                    if (buy && !firstBuyableId) firstBuyableId = String(match.id);
+                    visibleMatches.push({
+                        id: String(match.id),
+                        weight: parseSizeWeight(match.size),
+                        buyable: buy,
+                        price: parseFloat(match.effectivePrice) || 0
+                    });
                 } else {
                     btn.classList.add('d-none');
                     btn.disabled = false;
@@ -733,10 +758,18 @@
                     btn.setAttribute('title', msgOut);
                 }
             });
-            if (firstBuyableId) {
-                setSelectedVariant(firstBuyableId);
-            } else if (firstVisibleId) {
-                setSelectedVariant(firstVisibleId);
+
+            // Sort by weight descending, then price descending
+            visibleMatches.sort(function (a, b) {
+                if (a.weight !== b.weight) return b.weight - a.weight;
+                if (a.price !== b.price) return b.price - a.price;
+                return parseInt(a.id, 10) - parseInt(b.id, 10);
+            });
+
+            var highestBuyable = visibleMatches.find(function (m) { return m.buyable; });
+            var targetId = highestBuyable ? highestBuyable.id : (visibleMatches[0] ? visibleMatches[0].id : null);
+            if (targetId) {
+                setSelectedVariant(targetId);
             } else {
                 var fallback = findVariantByColor(c);
                 if (fallback) setSelectedVariant(fallback.id);

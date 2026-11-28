@@ -157,8 +157,43 @@ class CourierManager
     public function trackShipment(Shipment $shipment): TrackingResult
     {
         $awb = $shipment->trackingNumber();
+        if (! $awb && $shipment->order?->tracking_id) {
+            $awb = trim((string) $shipment->order->tracking_id);
+            $shipment->update([
+                'awb' => $awb,
+                'tracking_number' => $awb,
+            ]);
+        }
+
+        if (! $awb && $shipment->order && $shipment->courier_partner === 'delhivery') {
+            $driver = $this->driver('delhivery');
+            if (method_exists($driver, 'trackByOrderNumber')) {
+                $refResult = $driver->trackByOrderNumber((string) $shipment->order->order_number);
+                if ($refResult->success && $refResult->awb) {
+                    $awb = $refResult->awb;
+                    $shipment->update([
+                        'awb' => $awb,
+                        'tracking_number' => $awb,
+                        'status' => $refResult->status ?: ShipmentStatus::CREATED,
+                        'failure_reason' => null,
+                    ]);
+
+                    $shipment->order->update([
+                        'tracking_id' => $awb,
+                        'courier_name' => (string) (config('couriers.partners.delhivery.name') ?: 'Delhivery'),
+                        'status' => in_array($shipment->order->status, ['delivered', 'cancelled', 'returned'], true) ? $shipment->order->status : 'shipped',
+                        'shipped_at' => $shipment->order->shipped_at ?: now(),
+                    ]);
+
+                    $this->applyTracking($shipment, $refResult);
+
+                    return $refResult;
+                }
+            }
+        }
+
         if (! $awb) {
-            return new TrackingResult(false, null, null, null, null, 'Missing AWB.');
+            return new TrackingResult(false, null, null, null, null, 'Missing AWB. Please click "Retry" to create or sync the shipment.');
         }
 
         $result = $this->driver($shipment->courier_partner)->trackShipment($awb);

@@ -65,11 +65,31 @@ class DelhiveryClient
         CourierHttp::assertSuccessful($response, 'Delhivery shipment');
 
         if (array_key_exists('success', $json) && $json['success'] === false) {
-            $hint = CourierHttp::errorHint($json) ?: 'Delhivery rejected the shipment.';
-            throw new ShipmentCreationException($hint);
+            $packages = $json['packages'] ?? $json['Packages'] ?? [];
+            if (empty($packages) || ! is_array($packages)) {
+                $hint = CourierHttp::errorHint($json) ?: 'Delhivery rejected the shipment.';
+                throw new ShipmentCreationException($hint);
+            }
         }
 
         return $json;
+    }
+
+    /**
+     * Official tracking by reference/order number: GET /api/v1/packages/json/?ref_nos=...
+     *
+     * @return array<string, mixed>
+     */
+    public function trackByRefNo(string $refNo): array
+    {
+        $response = $this->http()->get($this->baseUrl().'/api/v1/packages/json/', [
+            'ref_nos' => $refNo,
+            'verbose' => 2,
+        ]);
+
+        CourierHttp::assertSuccessful($response, 'Delhivery tracking by ref');
+
+        return $this->json($response);
     }
 
     /**

@@ -22,16 +22,12 @@ use App\Services\GoogleAnalyticsService;
 use App\Services\OrderConfirmationMailService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class CheckoutController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('auth');
-    }
-
     public function index(CartService $cart, ShippingService $shipping)
     {
         if (\App\Services\HolidayModeService::isEnabled()) {
@@ -43,12 +39,13 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index')->with('error', __('Your cart is empty.'));
         }
 
+        $user = auth()->user();
         $items->loadMissing('variant.product');
         $pricing = app(CheckoutPricingService::class);
         $subtotalExclusive = $pricing->subtotal($items);
         $taxAmount = $pricing->taxAmount($items);
         $subtotal = $pricing->inclusiveSubtotal($items);
-        $addresses = auth()->user()->addresses()->orderByDesc('is_default')->get();
+        $addresses = $user ? $user->addresses()->orderByDesc('is_default')->get() : collect();
         $checkoutPincode = optional($addresses->firstWhere('is_default') ?? $addresses->first())->pincode;
         $deliveryBreakdown = $shipping->deliveryCalculationForCart($items, $subtotal, $checkoutPincode);
         $shippingCharge = $deliveryBreakdown['final_shipping'];
@@ -75,9 +72,9 @@ class CheckoutController extends Controller
         if ($couponInput) {
             try {
                 $resolved = app(CouponService::class)->resolveForCart($couponInput, $subtotal, [
-                    'user' => auth()->user(),
+                    'user' => $user,
                     'items' => $items,
-                    'guest_key' => app(CouponService::class)->guestKey(auth()->user()),
+                    'guest_key' => app(CouponService::class)->guestKey($user),
                 ]);
                 $couponDiscount = $resolved['discount'];
                 $appliedCouponCode = $resolved['coupon']->code;
@@ -114,11 +111,12 @@ class CheckoutController extends Controller
         $deliveryBreakdown = $shipping->deliveryCalculationForCart($items, $subtotal, $this->requestPincode($request));
         $shippingCharge = $deliveryBreakdown['final_shipping'];
 
+        $user = $request->user();
         try {
             $resolved = $coupons->resolveForCart($request->input('coupon_code'), $subtotal, [
-                'user' => $request->user(),
+                'user' => $user,
                 'items' => $items,
-                'guest_key' => $coupons->guestKey($request->user()),
+                'guest_key' => $coupons->guestKey($user, $request->input('email'), $request->input('phone')),
             ]);
         } catch (ValidationException $e) {
             session()->forget('checkout_coupon_code');
@@ -207,33 +205,48 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index')->with('error', \App\Services\HolidayModeService::message());
         }
 
+        $user = $request->user();
+
         if ($request->input('address_id') === '' || $request->input('address_id') === null) {
             $request->merge(['address_id' => null]);
         }
 
-        $request->validate([
-            'address_id' => [
-                'nullable',
-                Rule::exists('addresses', 'id')->where(fn ($q) => $q->where('user_id', $request->user()->id)),
-            ],
-            'name' => ['nullable', 'string', 'max:255', Rule::requiredIf(fn () => ! $request->filled('address_id'))],
-            'phone' => ['nullable', 'string', 'max:32', Rule::requiredIf(fn () => ! $request->filled('address_id'))],
-            'line1' => ['nullable', 'string', 'max:255', Rule::requiredIf(fn () => ! $request->filled('address_id'))],
-            'line2' => ['nullable', 'string', 'max:255'],
-            'city' => ['nullable', 'string', 'max:120', Rule::requiredIf(fn () => ! $request->filled('address_id'))],
-            'state' => ['nullable', 'string', 'max:120', Rule::requiredIf(fn () => ! $request->filled('address_id'))],
-            'pincode' => ['nullable', 'string', 'max:16', Rule::requiredIf(fn () => ! $request->filled('address_id'))],
+        $rules = [
             'payment_method' => 'required|in:razorpay',
             'coupon_code' => 'nullable|string|max:64',
-        ]);
+        ];
+
+        if ($user) {
+            $rules['address_id'] = [
+                'nullable',
+                Rule::exists('addresses', 'id')->where(fn ($q) => $q->where('user_id', $user->id)),
+            ];
+            $rules['name'] = ['nullable', 'string', 'max:255', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
+            $rules['email'] = ['nullable', 'email', 'max:255'];
+            $rules['phone'] = ['nullable', 'string', 'max:32', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
+            $rules['line1'] = ['nullable', 'string', 'max:255', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
+            $rules['line2'] = ['nullable', 'string', 'max:255'];
+            $rules['city'] = ['nullable', 'string', 'max:120', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
+            $rules['state'] = ['nullable', 'string', 'max:120', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
+            $rules['pincode'] = ['nullable', 'string', 'max:16', Rule::requiredIf(fn () => ! $request->filled('address_id'))];
+        } else {
+            $request->merge(['address_id' => null]);
+            $rules['name'] = ['required', 'string', 'max:255'];
+            $rules['email'] = ['required', 'email', 'max:255'];
+            $rules['phone'] = ['required', 'string', 'max:32'];
+            $rules['line1'] = ['required', 'string', 'max:255'];
+            $rules['line2'] = ['nullable', 'string', 'max:255'];
+            $rules['city'] = ['required', 'string', 'max:120'];
+            $rules['state'] = ['required', 'string', 'max:120'];
+            $rules['pincode'] = ['required', 'string', 'max:16'];
+        }
+
+        $request->validate($rules);
 
         $items = $cart->query()->get();
         if ($items->isEmpty()) {
             return redirect()->route('cart.index')->with('error', __('Your cart is empty.'));
         }
-
-        /** @var User $user */
-        $user = $request->user();
 
         $items->loadMissing('variant.product');
         foreach ($items as $line) {
@@ -249,6 +262,62 @@ class CheckoutController extends Controller
             }
         }
 
+        $customerEmail = strtolower(trim($request->input('email', $user?->email ?? '')));
+        $customerName = trim($request->input('name', $user?->name ?? ''));
+        $rawPhone = trim($request->input('phone', $user?->phone ?? ''));
+        $customerPhone = preg_replace('/\D+/', '', $rawPhone) ?? '';
+
+        if (! $user) {
+            // 1. Look for existing user by email
+            $accountUser = $customerEmail !== ''
+                ? User::where('email', $customerEmail)->first()
+                : null;
+
+            // 2. If not found by email, look by phone
+            if (! $accountUser && $customerPhone !== '') {
+                $accountUser = User::where('phone', $customerPhone)->first();
+            }
+
+            // 3. If no existing user, automatically create a shadow user account
+            if (! $accountUser) {
+                $safePhone = $customerPhone !== '' ? $customerPhone : null;
+                if ($safePhone && User::where('phone', $safePhone)->exists()) {
+                    $safePhone = null;
+                }
+
+                $accountUser = User::create([
+                    'name' => $customerName !== '' ? $customerName : 'Guest Customer',
+                    'email' => $customerEmail,
+                    'phone' => $safePhone,
+                    'password' => bcrypt(Str::random(32)),
+                    'role' => User::ROLE_USER,
+                    'account_status' => User::ACCOUNT_ACTIVE,
+                    'email_verified_at' => now(),
+                ]);
+            } else {
+                // If existing customer found, populate missing details if available
+                $updates = [];
+                if (empty($accountUser->name) && $customerName !== '') {
+                    $updates['name'] = $customerName;
+                }
+                if (empty($accountUser->phone) && $customerPhone !== '' && ! User::where('phone', $customerPhone)->where('id', '!=', $accountUser->id)->exists()) {
+                    $updates['phone'] = $customerPhone;
+                }
+                if ($updates !== []) {
+                    $accountUser->update($updates);
+                }
+            }
+
+            // 4. Authenticate the customer seamlessly (skip if staff/admin role for security)
+            if ($accountUser->role === User::ROLE_USER) {
+                auth()->login($accountUser, true);
+            }
+            $user = $accountUser;
+            $orderUserId = $accountUser->id;
+        } else {
+            $orderUserId = $user->id;
+        }
+
         $items->loadMissing('variant.product');
         $pricing = app(CheckoutPricingService::class);
         $subtotalExclusive = $pricing->subtotal($items);
@@ -258,7 +327,7 @@ class CheckoutController extends Controller
         if (! $addressId) {
             $pincodeToCheck = $request->pincode;
         } else {
-            abort_unless($user->addresses()->where('id', $addressId)->exists(), 403);
+            abort_unless($user && $user->addresses()->where('id', $addressId)->exists(), 403);
             $pincodeToCheck = optional($user->addresses()->find($addressId))->pincode;
         }
 
@@ -275,7 +344,7 @@ class CheckoutController extends Controller
         $couponContext = [
             'user' => $user,
             'items' => $items,
-            'guest_key' => $coupons->guestKey($user),
+            'guest_key' => $coupons->guestKey($user, $customerEmail, $customerPhone),
             'cart_subtotal' => $subtotal,
         ];
 
@@ -298,8 +367,8 @@ class CheckoutController extends Controller
             $addr = Address::create([
                 'user_id' => $user->id,
                 'label' => 'Shipping',
-                'name' => $request->name,
-                'phone' => $request->phone,
+                'name' => $customerName,
+                'phone' => $customerPhone,
                 'line1' => $request->line1,
                 'line2' => $request->line2,
                 'city' => $request->city,
@@ -316,14 +385,15 @@ class CheckoutController extends Controller
         $ledger = app(StockLedgerService::class);
 
         DB::transaction(function () use (
-            $items, $user, $addressId, $request, $subtotalExclusive, $shippingFinal, $deliveryBreakdown, $shipping, $taxAmount, $discount, $grand,
-            $walletUse, $payable, $couponCode, $defaultCommission, &$order, $ledger, $coupons, $resolvedCoupon, $couponContext
+            $items, $user, $orderUserId, $addressId, $request, $subtotalExclusive, $shippingFinal, $deliveryBreakdown, $shipping, $taxAmount, $discount, $grand,
+            $walletUse, $payable, $couponCode, $defaultCommission, &$order, $ledger, $coupons, $resolvedCoupon, $couponContext,
+            $customerName, $customerEmail, $customerPhone
         ) {
             $adminCommission = 0.0;
 
             $order = Order::create([
                 'order_number' => Order::generateOrderNumber(),
-                'user_id' => $user->id,
+                'user_id' => $orderUserId,
                 'address_id' => $addressId,
                 'status' => $payable <= 0 ? 'confirmed' : 'pending',
                 'payment_method' => $request->payment_method,
@@ -339,17 +409,17 @@ class CheckoutController extends Controller
                 'admin_commission' => 0,
                 'wallet_used' => $walletUse,
                 'coupon_code' => $couponCode,
-                'customer_name' => $request->name ?: optional($user->addresses()->find($addressId))->name ?: $user->name,
-                'customer_phone' => $request->phone ?: optional($user->addresses()->find($addressId))->phone ?: $user->phone,
-                'customer_email' => $user->email,
+                'customer_name' => $customerName,
+                'customer_phone' => $customerPhone,
+                'customer_email' => $customerEmail,
             ]);
 
-            $selectedAddress = $user->addresses()->find($addressId);
+            $selectedAddress = $user ? $user->addresses()->find($addressId) : Address::find($addressId);
             $shippingAddress = ShippingAddress::create([
                 'order_id' => $order->id,
-                'name' => $request->name ?: optional($selectedAddress)->name ?: $user->name,
-                'email' => $user->email,
-                'phone' => $request->phone ?: optional($selectedAddress)->phone ?: $user->phone,
+                'name' => $customerName,
+                'email' => $customerEmail,
+                'phone' => $customerPhone,
                 'line1' => $request->line1 ?: optional($selectedAddress)->line1 ?: '',
                 'line2' => $request->line2 ?: optional($selectedAddress)->line2,
                 'city' => $request->city ?: optional($selectedAddress)->city ?: '',
@@ -402,6 +472,11 @@ class CheckoutController extends Controller
             }
         });
 
+        session()->put('guest_order_id', $order->id);
+        $guestIds = session('guest_order_ids', []);
+        $guestIds[] = $order->id;
+        session()->put('guest_order_ids', array_values(array_unique($guestIds)));
+
         GoogleAnalyticsService::flashPlaceOrder($order);
 
         if ($payable <= 0) {
@@ -434,10 +509,11 @@ class CheckoutController extends Controller
         $couponInput = $request->input('coupon_code', session('checkout_coupon_code'));
         if ($couponInput) {
             try {
+                $user = $request->user();
                 $resolved = app(CouponService::class)->resolveForCart($couponInput, $subtotal, [
-                    'user' => $request->user(),
+                    'user' => $user,
                     'items' => $items,
-                    'guest_key' => app(CouponService::class)->guestKey($request->user()),
+                    'guest_key' => app(CouponService::class)->guestKey($user, $request->input('email'), $request->input('phone')),
                 ]);
                 $discount = $resolved['discount'];
             } catch (ValidationException $e) {

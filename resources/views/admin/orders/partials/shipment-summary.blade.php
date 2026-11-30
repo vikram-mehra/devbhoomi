@@ -39,9 +39,9 @@
                             <td>{{ $row['awb'] ?: '—' }}</td>
                             <td>
                                 <div>{{ $row['message'] ?: (!empty($row['success']) ? 'Success' : '—') }}</div>
-                                @if(!empty($row['debug_curl']))
+                                {{-- @if(!empty($row['debug_curl']))
                                     <pre class="small mb-0 mt-2 p-2 bg-dark text-white rounded" style="white-space:pre-wrap;word-break:break-word;max-height:28rem;overflow:auto;">{{ $row['debug_curl'] }}</pre>
-                                @endif
+                                @endif  --}}
                             </td>
                         </tr>
                     @endforeach

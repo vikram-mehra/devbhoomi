@@ -71,7 +71,13 @@ class ProductVariant extends Model
     {
         $this->loadMissing(['product.flashSale']);
         if ($this->product?->flashSale) {
-            return (float) $this->product->flashSale->sale_price;
+            $flash = $this->product->flashSale;
+            if ($flash->discount_percent > 0) {
+                return round($this->unitPrice() * (1 - ((float) $flash->discount_percent / 100)), 2);
+            }
+            if ($flash->sale_price !== null && (float) $flash->sale_price > 0) {
+                return (float) $flash->sale_price;
+            }
         }
 
         return $this->unitPrice();

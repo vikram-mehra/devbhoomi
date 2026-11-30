@@ -88,12 +88,16 @@
                                 <td class="text-end">
                                     <div class="d-inline-flex flex-wrap gap-2 justify-content-end align-items-center">
                                         @if($isCustomer)
-                                            {{-- Customer List Actions: View Orders button & Delete button (NO Update button) --}}
+                                            {{-- Customer List Actions: View customer details & View Orders --}}
+                                            <a href="{{ route('admin.users.show', $u) }}"
+                                                class="btn btn-sm btn-outline-info d-inline-flex align-items-center gap-1"
+                                                title="{{ __('View customer details and address') }}">
+                                                <i class="bi bi-person-lines-fill"></i>
+                                            </a>
                                             <a href="{{ route('admin.orders.index', ['user_id' => $u->id]) }}"
                                                 class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
                                                 title="{{ __('View orders for this customer') }}">
                                                 <i class="bi bi-bag-check"></i>
-                                                <span>{{ __('View orders') }}</span>
                                                 <span class="badge bg-primary text-white ms-1">{{ $u->orders_count ?? 0 }}</span>
                                             </a>
                                         @else
@@ -108,24 +112,24 @@
                                                 </select>
                                                 <button type="submit" class="btn btn-sm btn-primary">{{ __('Update') }}</button>
                                             </form>
-                                        @endif
 
-                                        {{-- Delete User button --}}
-                                        @if($u->id !== auth()->id())
-                                            <button type="button"
-                                                class="btn btn-sm btn-outline-danger"
-                                                title="{{ __('Delete user') }}"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#deleteUserModal"
-                                                data-action="{{ route('admin.users.destroy', $u) }}"
-                                                data-name="{{ $u->name }}"
-                                                data-email="{{ $u->email }}">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        @else
-                                            <button type="button" class="btn btn-sm btn-outline-secondary opacity-50" disabled title="{{ __('Cannot delete yourself') }}">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
+                                            {{-- Delete Admin/Staff button --}}
+                                            @if($u->id !== auth()->id())
+                                                <button type="button"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    title="{{ __('Delete user') }}"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#deleteUserModal"
+                                                    data-action="{{ route('admin.users.destroy', $u) }}"
+                                                    data-name="{{ $u->name }}"
+                                                    data-email="{{ $u->email }}">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            @else
+                                                <button type="button" class="btn btn-sm btn-outline-secondary opacity-50" disabled title="{{ __('Cannot delete yourself') }}">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            @endif
                                         @endif
                                     </div>
                                 </td>

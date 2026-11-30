@@ -38,8 +38,13 @@
                     </button>
                 </div>
                 <div class="text-end">
-                    @if($p->compare_price && (float) $p->compare_price > $unit)
-                        <span class="text-muted text-decoration-line-through small me-1 js-drawer-item-compare" style="font-size: 0.8rem;" data-compare-unit="{{ $p->compare_price }}">₹{{ number_format($p->compare_price * $citem->qty, 0) }}</span>
+                    @php
+                        $drawerCompareUnit = ($p->flashSale && $citem->variant && (float) $citem->variant->unitPrice() > $unit)
+                            ? (float) $citem->variant->unitPrice()
+                            : null;
+                    @endphp
+                    @if($drawerCompareUnit)
+                        <span class="text-muted text-decoration-line-through small me-1 js-drawer-item-compare" style="font-size: 0.8rem;" data-compare-unit="{{ $drawerCompareUnit }}">₹{{ number_format($drawerCompareUnit * $citem->qty, 0) }}</span>
                     @endif
                     <span class="pro-cart-item-total js-drawer-item-total">₹{{ number_format($unit * $citem->qty, 0) }}</span>
                     <div class="pro-cart-item-each">₹{{ number_format($unit, 0) }} {{ __('each') }}</div>

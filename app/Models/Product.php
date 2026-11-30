@@ -137,7 +137,12 @@ class Product extends Model
             ? $this->flashSale
             : $this->flashSale()->first();
         if ($flash) {
-            return (float) $flash->sale_price;
+            if ($flash->discount_percent > 0) {
+                return round((float) $this->base_price * (1 - ((float) $flash->discount_percent / 100)), 2);
+            }
+            if ($flash->sale_price !== null && (float) $flash->sale_price > 0) {
+                return (float) $flash->sale_price;
+            }
         }
 
         return (float) $this->base_price;
@@ -176,6 +181,15 @@ class Product extends Model
         $text = rawurlencode(Str::limit($this->name, 24));
 
         return 'https://placehold.co/520x620/'.$bg.'/ffffff?text='.$text;
+    }
+
+    public function primaryImageUrl(): ?string
+    {
+        $im = $this->relationLoaded('images')
+            ? $this->images->first()
+            : ($this->relationLoaded('primaryImage') ? $this->primaryImage : $this->primaryImage()->first());
+
+        return ($im && $im->path) ? self::publicImageUrl($im->path) : null;
     }
 
     /**

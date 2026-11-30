@@ -23,7 +23,7 @@ class UserAdminController extends Controller
     public function admins(Request $request)
     {
         $type = 'admin';
-        $q = User::query()->where('role', '!=', 'user');
+        $q = User::query()->whereNotIn('role', ['user', 'customer']);
 
         if ($request->filled('q')) {
             $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $request->get('q')).'%';
@@ -42,7 +42,7 @@ class UserAdminController extends Controller
     public function customers(Request $request)
     {
         $type = 'customer';
-        $q = User::query()->where('role', 'user')->withCount('orders');
+        $q = User::query()->whereIn('role', ['user', 'customer'])->withCount('orders');
 
         if ($request->filled('q')) {
             $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $request->get('q')).'%';
@@ -55,6 +55,21 @@ class UserAdminController extends Controller
         $users = $q->orderByDesc('id')->paginate(30)->withQueryString();
 
         return view('admin.users', compact('users', 'type'));
+    }
+
+    public function show(User $user)
+    {
+        $user->load([
+            'addresses',
+            'orders' => function ($query) {
+                $query->with(['items.variant.product', 'shippingAddress'])->latest()->take(10);
+            },
+        ]);
+
+        $ordersCount = $user->orders()->count();
+        $totalSpent = (float) $user->orders()->where('payment_status', 'paid')->sum('total');
+
+        return view('admin.user-details', compact('user', 'ordersCount', 'totalSpent'));
     }
 
     public function updateRole(Request $request, User $user)

@@ -56,17 +56,19 @@
 
     <table style="margin-top: 20px;">
         <tr><td>Subtotal</td><td class="text-right">₹{{ number_format((float) $order->subtotal, 2) }}</td></tr>
+        @php
+            $invShippingTotal = (float) ($order->shipping ?? 0);
+            $invShippingGst = $invShippingTotal > 0 ? round($invShippingTotal * (18 / 118), 2) : 0;
+            $invShippingBase = $invShippingTotal > 0 ? round($invShippingTotal - $invShippingGst, 2) : 0;
+        @endphp
         <tr>
-            <td>Shipping</td>
-            <td class="text-right">
-                @if((float) ($order->shipping_discount_amount ?? 0) > 0)
-                    <del style="color:#64748b;font-size:12px;">₹{{ number_format((float) $order->shipping_original, 2) }}</del>
-                    ₹{{ number_format((float) $order->shipping, 2) }}
-                    <span style="color:#16a34a;font-size:12px;">({{ (int) $order->shipping_discount_percent }}% off)</span>
-                @else
-                    ₹{{ number_format((float) $order->shipping, 2) }}
+            <td>
+                Shipping Charge (incl. 18% GST)
+                @if($invShippingTotal > 0)
+                    <div style="font-size:11px;color:#64748b;">(Net: ₹{{ number_format($invShippingBase, 2) }} + 18% GST: ₹{{ number_format($invShippingGst, 2) }})</div>
                 @endif
             </td>
+            <td class="text-right">₹{{ number_format($invShippingTotal, 2) }}</td>
         </tr>
         <tr><td>Discount</td><td class="text-right">-₹{{ number_format((float) $order->discount, 2) }}</td></tr>
         <tr><td>Tax/GST</td><td class="text-right">₹{{ number_format((float) $order->tax_amount, 2) }}</td></tr>

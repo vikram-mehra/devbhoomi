@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\HomePromoAdminController;
 use App\Http\Controllers\Admin\BlogPostAdminController;
 use App\Http\Controllers\Admin\MenuItemAdminController;
 use App\Http\Controllers\Admin\CouponAdminController;
+use App\Http\Controllers\Admin\FlashSaleAdminController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\OrderAdminController;
 use App\Http\Controllers\Admin\CartItemAdminController;
@@ -234,6 +235,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/users', [UserAdminController::class, 'index'])->name('users.index');
     Route::get('/users/admins', [UserAdminController::class, 'admins'])->name('users.admins');
     Route::get('/users/customers', [UserAdminController::class, 'customers'])->name('users.customers');
+    Route::get('/users/customers/{user}', [UserAdminController::class, 'show'])->name('users.show');
     Route::post('/users/{user}/role', [UserAdminController::class, 'updateRole'])->name('users.role');
     Route::delete('/users/{user}', [UserAdminController::class, 'destroy'])->name('users.destroy');
 
@@ -336,6 +338,12 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('/coupons/{coupon}', [CouponAdminController::class, 'update'])->name('coupons.update');
     Route::delete('/coupons/{coupon}', [CouponAdminController::class, 'destroy'])->name('coupons.destroy');
     Route::post('/coupons/{coupon}/toggle', [CouponAdminController::class, 'toggle'])->name('coupons.toggle');
+
+    Route::get('/flash-sales', [FlashSaleAdminController::class, 'index'])->name('flash-sales.index');
+    Route::post('/flash-sales', [FlashSaleAdminController::class, 'store'])->name('flash-sales.store');
+    Route::patch('/flash-sales/{flashSale}', [FlashSaleAdminController::class, 'update'])->name('flash-sales.update');
+    Route::delete('/flash-sales/{flashSale}', [FlashSaleAdminController::class, 'destroy'])->name('flash-sales.destroy');
+    Route::post('/flash-sales/{flashSale}/toggle', [FlashSaleAdminController::class, 'toggle'])->name('flash-sales.toggle');
 
     Route::get('/courier-partners', [CourierPartnerAdminController::class, 'index'])->name('courier-partners.index');
     Route::get('/shipping-settings', [ShippingSettingAdminController::class, 'edit'])->name('shipping-settings.edit');

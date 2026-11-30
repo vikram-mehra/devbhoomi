@@ -5,11 +5,21 @@
         $listing = !empty($listing);
         [$url1, $url2] = $product->cardImageUrls();
         $v = $product->defaultVariant($product->variants);
-        $price = $v ? $v->effectivePrice() : (float) ($product->base_price ?? 0);
         $flash = $product->flashSale;
+        $hasFlash = (bool) $flash;
+        $flashPct = $hasFlash && $flash->discount_percent > 0 ? (int) $flash->discount_percent : null;
         $vendorName = $product->vendor->shop_name ?? optional($product->menuItem)->title ?? __('Shop');
-        $compare = $product->compare_price ? (float) $product->compare_price : null;
-        $pctOff = ($compare && $compare > $price) ? (int) round(100 - ($price / $compare) * 100) : null;
+
+        if ($hasFlash) {
+            $price = $v ? $v->effectivePrice() : (float) $product->effectivePrice();
+            $regularPrice = $v ? (float) $v->unitPrice() : (float) ($product->base_price ?? 0);
+            $compare = ($regularPrice > $price) ? $regularPrice : null;
+            $pctOff = $compare ? ($flashPct ?: (int) round(100 - ($price / $compare) * 100)) : null;
+        } else {
+            $price = $v ? (float) $v->unitPrice() : (float) ($product->base_price ?? 0);
+            $compare = null;
+            $pctOff = null;
+        }
         $rating = (float) ($product->rating_avg ?? 0);
         $ratingDisplay = $rating > 0 ? number_format($rating, 1) : '0';
         $starN = $rating > 0 ? (int) min(5, max(1, round($rating))) : 5;
@@ -65,22 +75,28 @@
             || $activeVariants->contains(fn($vx) => filled($vx->size) || filled($vx->color));
         $variantPayload = [];
         if ($hasVariantOptions) {
-            $variantPayload = $activeVariants->map(fn($vx) => [
-                'id' => $vx->id,
-                'color' => (string) ($vx->color ?? ''),
-                'size' => (string) ($vx->size ?? ''),
-                'label' => $vx->size ?: ($vx->color ?: $vx->label()),
-                'stock' => (int) $vx->stock_qty,
-                'effectivePrice' => $vx->effectivePrice(),
-                'unitPrice' => $vx->unitPrice(),
-                'image' => $vx->variantImageUrl(),
-                'buyable' => $vx->isBuyable(),
-            ])->values()->all();
+            $variantPayload = $activeVariants->map(function ($vx) use ($hasFlash) {
+                $eff = $hasFlash ? $vx->effectivePrice() : (float) $vx->unitPrice();
+                $unit = (float) $vx->unitPrice();
+                $cmp = ($hasFlash && $unit > $eff) ? $unit : null;
+                return [
+                    'id' => $vx->id,
+                    'color' => (string) ($vx->color ?? ''),
+                    'size' => (string) ($vx->size ?? ''),
+                    'label' => $vx->size ?: ($vx->color ?: $vx->label()),
+                    'stock' => (int) $vx->stock_qty,
+                    'effectivePrice' => $eff,
+                    'unitPrice' => $unit,
+                    'comparePrice' => $cmp,
+                    'image' => $vx->variantImageUrl(),
+                    'buyable' => $vx->isBuyable(),
+                ];
+            })->values()->all();
         }
         $isNew = $product->isNew();
         $stock = ($v && $v->isActiveStatus()) ? (int) max(0, $v->stock_qty) : 0;
     @endphp
-    <article class="zm-pro-card h-100 is-loading {{ $listing ? 'zm-pro-card--listing' : '' }}">
+    <article class="zm-pro-card h-100 is-loading {{ $listing ? 'zm-pro-card--listing' : '' }}" @if($flash && $flash->discount_percent > 0) data-flash-pct="{{ (int) $flash->discount_percent }}" @endif>
         <div class="zm-pro-card__skel" aria-hidden="true">
             <div class="zm-pro-card__skel-media"></div>
             <div class="zm-pro-card__skel-body">
@@ -91,6 +107,17 @@
         </div>
         <div class="zm-pro-card__media">
             <div class="zm-pro-card__badges @if($listing) zm-pro-card__badges--listing @endif">
+                @if($flash && ($flash->discount_percent > 0 || $flash->sale_price))
+                    @php
+                        $flashPct = (float) ($flash->discount_percent ?? 0);
+                        $flashTag = $flashPct > 0 ? 'Extra ' . (int) $flashPct . '% off' : __('Flash Sale');
+                    @endphp
+                    <span
+                        class="zm-pro-card__badge zm-pro-card__badge--sale @if($listing) zm-pro-card__badge--corner @endif"
+                        style="background: #dc2626 !important; color: #fff !important;">
+                        <i class="bi bi-lightning-fill me-1"></i>{{ $flashTag }}
+                    </span>
+                @endif
                 @if($product->is_featured)
                     <span
                         class="zm-pro-card__badge zm-pro-card__badge--feat @if($listing) zm-pro-card__badge--corner @endif">{{ __('Featured') }}</span>
@@ -98,9 +125,6 @@
                 @if($isNew)
                     <span
                         class="zm-pro-card__badge zm-pro-card__badge--new @if($listing) zm-pro-card__badge--corner @endif">{{ __('New') }}</span>
-                @endif
-                @if($flash && !$product->is_featured && !$isNew)
-                    <span class="zm-pro-card__badge @if($listing) zm-pro-card__badge--corner @endif">{{ __('Sale') }}</span>
                 @endif
             </div>
             <a href="{{ route('product.show', $product) }}" class="zm-pro-card__link">
@@ -199,11 +223,8 @@
                             @foreach($activeVariants as $vx)
                                 @php
                                     $optBuyable = $vx->isBuyable();
-                                    $optPrice = (float) $vx->effectivePrice();
-                                    $optCompare = $vx->unitPrice() > $optPrice ? (float) $vx->unitPrice() : $compare;
-                                    if ($optCompare && $optCompare <= $optPrice) {
-                                        $optCompare = null;
-                                    }
+                                    $optPrice = $hasFlash ? (float) $vx->effectivePrice() : (float) $vx->unitPrice();
+                                    $optCompare = ($hasFlash && (float) $vx->unitPrice() > $optPrice) ? (float) $vx->unitPrice() : null;
                                 @endphp
                                 <button type="button"
                                     class="zm-pro-card__opt js-card-variant-pill {{ $vx->id === $v->id ? 'is-active' : '' }} {{ $optBuyable ? '' : 'is-disabled' }}"
@@ -219,21 +240,15 @@
 
                     <div class="zm-pro-card__price {{ $listing ? 'zm-pro-card__price--listing' : '' }}">
                         <span class="zm-pro-card__price-now js-card-price-now">₹{{ number_format($price, 0) }}</span>
-                        <del class="js-card-price-compare" @if(!($compare && $compare > $price)) hidden
-                        @endif>₹{{ number_format((float) ($compare ?? 0), 0) }}</del>
-                        <span class="zm-pro-card__off js-card-price-off" @if(!$pctOff) hidden @endif>{{ $pctOff ?: 0 }}%
-                            {{ __('Off') }}</span>
+                        <del class="js-card-price-compare" @if(!($compare && $compare > $price)) hidden @endif>@if($compare && $compare > $price)₹{{ number_format((float) $compare, 0) }}@endif</del>
+                        <span class="zm-pro-card__off js-card-price-off" @if(!$pctOff) hidden @endif>@if($pctOff){{ $pctOff }}% {{ __('Off') }}@endif</span>
                     </div>
-                    @if($listing && ($flash || ($pctOff && $pctOff > 0)))
+                    {{-- @if($listing && $hasFlash && $pctOff)
                         <div class="zm-pro-card__offer-strip">
                             <i class="bi bi-clock-history" aria-hidden="true"></i>
-                            @if($flash)
-                                <span>{{ __('Limited time offer') }}: ₹{{ number_format((float) $flash->sale_price, 0) }}</span>
-                            @else
-                                <span>{{ __('Limited time offer') }}: {{ $pctOff }}% {{ __('off') }}</span>
-                            @endif
+                            <span>{{ __('Limited time offer') }}: {{ $pctOff }}% {{ __('off') }}</span>
                         </div>
-                    @endif
+                    @endif --}}
                     <form action="{{ route('cart.add') }}" method="post"
                         class="zm-pro-add-form d-flex gap-2 js-ajax-add-to-cart @if(!$v->isBuyable()) d-none @endif">
                         @csrf

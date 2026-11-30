@@ -191,12 +191,25 @@
             function updatePriceDisplay(p, c) {
                 el.innerHTML = '';
                 if (p !== null && p !== undefined && p !== '') {
-                    el.appendChild(document.createTextNode('₹' + Number(p).toLocaleString()));
-                    if (c) {
+                    var priceNum = Number(p);
+                    var compNum = (c !== null && c !== undefined && c !== '') ? Number(c) : null;
+
+                    var nowSpan = document.createElement('span');
+                    nowSpan.className = 'zm-pro-card__price-now text-dark fw-bold';
+                    nowSpan.textContent = '₹' + Math.round(priceNum).toLocaleString('en-IN');
+                    el.appendChild(nowSpan);
+
+                    if (compNum && compNum > priceNum) {
                         var d = document.createElement('del');
                         d.className = 'text-muted fs-6 fw-normal ms-2';
-                        d.textContent = '₹' + Number(c).toLocaleString();
+                        d.textContent = '₹' + Math.round(compNum).toLocaleString('en-IN');
                         el.appendChild(d);
+
+                        var offSpan = document.createElement('span');
+                        offSpan.className = 'zm-pro-card__off ms-2 text-success fw-bold fs-6';
+                        var pct = Math.round(100 - (priceNum / compNum) * 100);
+                        offSpan.textContent = pct + '% Off';
+                        el.appendChild(offSpan);
                     }
                 }
             }
@@ -252,7 +265,8 @@
                     pill.classList.remove('btn-outline-secondary');
                 }
                 varIdInput.value = v.id;
-                updatePriceDisplay(v.effectivePrice, v.unitPrice > v.effectivePrice ? v.unitPrice : null);
+                var vComp = v.comparePrice || (v.unitPrice > v.effectivePrice ? v.unitPrice : null);
+                updatePriceDisplay(v.effectivePrice, vComp);
                 qvShowImage(m, v.image || btn.getAttribute('data-qv-img') || '');
                 applyQvStockUi(qvIsBuyable(v), v.stock);
             }

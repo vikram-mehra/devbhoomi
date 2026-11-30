@@ -22,7 +22,7 @@
                     <div class="col-md-7">
                         <p class="small text-primary fw-semibold mb-1 js-qv-brand"></p>
                         <h3 class="h5 js-qv-name"></h3>
-                        <div class="fs-5 fw-bold mb-2 js-qv-price"></div>
+                        <div class="fs-5 fw-bold mb-2 js-qv-price d-flex align-items-baseline flex-wrap"></div>
                         <p class="js-qv-description small text-muted" hidden></p>
                         
                         <!-- Dynamic Variant Selectors -->

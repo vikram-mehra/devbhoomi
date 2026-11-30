@@ -2035,6 +2035,10 @@ body.cb-market-pro.is-search-open {
   background: #1d4ed8;
   color: #fff;
 }
+.zm-pro-card__badge--sale {
+  background: #dc2626 !important;
+  color: #fff !important;
+}
 .zm-pro-card__stock-wrap {
   margin-top: 0.25rem;
   margin-bottom: 0.35rem;
@@ -2171,6 +2175,12 @@ body.cb-market-pro.is-search-open {
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+}
+@media (max-width: 420px) {
+  .zm-pro-card__body {
+    padding-left: 0.45rem !important;
+    padding-right: 0.45rem !important;
+  }
 }
 .zm-pro-card__rating {
   font-size: 0.8125rem;
@@ -3647,8 +3657,8 @@ a.mk-banner-overlay:hover .mk-banner-overlay__cta {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--pro-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  text-transform: none;
+  letter-spacing: 0.02em;
 }
 .pro-blog-card__title {
   font-family: var(--font-display);

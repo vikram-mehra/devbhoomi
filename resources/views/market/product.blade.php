@@ -28,12 +28,23 @@
 @push('head')
 <style>
     .pdp-review-star {
-        font-size: 1.5rem;
+        font-size: 1.65rem;
         cursor: pointer;
+        color: #cbd5e1;
         transition: transform 0.15s ease-in-out, color 0.15s ease-in-out;
+        padding: 0 3px;
+        display: inline-block;
     }
     .pdp-review-star:hover {
         transform: scale(1.25);
+    }
+    .pdp-write-review-card {
+        border-color: #e2e8f0;
+        background: #ffffff;
+    }
+    .pdp-write-review-card .form-control:focus {
+        border-color: #2d5a3d;
+        box-shadow: 0 0 0 0.2rem rgba(45, 90, 61, 0.15);
     }
 </style>
 @endpush
@@ -160,22 +171,43 @@
         /** Saree: never show size row on PDP (even if legacy variants still have size values). */
         $showSizeOnPdp = $useSizePills && ! $isSareeCategory;
         $defaultVariant = $product->defaultVariant($activeVariants);
-        $variantPayload = $activeVariants->map(fn ($v) => [
-            'id' => $v->id,
-            'color' => (string) ($v->color ?? ''),
-            'size' => (string) ($v->size ?? ''),
-            'stock' => (int) $v->stock_qty,
-            'effectivePrice' => $v->effectivePrice(),
-            'unitPrice' => $v->unitPrice(),
-            'image' => $v->variantImageUrl(),
-            'buyable' => $v->isBuyable(),
-        ])->values()->all();
+        $hasFlash = (bool) $product->flashSale;
+        $flash = $product->flashSale;
+        $flashPct = $hasFlash && $flash->discount_percent > 0 ? (int) $flash->discount_percent : null;
+
+        $variantPayload = $activeVariants->map(function ($v) use ($hasFlash) {
+            $eff = $hasFlash ? $v->effectivePrice() : (float) $v->unitPrice();
+            $unit = (float) $v->unitPrice();
+            $comp = ($hasFlash && $unit > $eff) ? $unit : null;
+            return [
+                'id' => $v->id,
+                'color' => (string) ($v->color ?? ''),
+                'size' => (string) ($v->size ?? ''),
+                'stock' => (int) $v->stock_qty,
+                'effectivePrice' => $eff,
+                'unitPrice' => $unit,
+                'comparePrice' => $comp,
+                'image' => $v->variantImageUrl(),
+                'buyable' => $v->isBuyable(),
+            ];
+        })->values()->all();
+
+        if ($hasFlash) {
+            $fp = $defaultVariant ? $defaultVariant->effectivePrice() : $product->effectivePrice();
+            $baseUnit = $defaultVariant ? (float) $defaultVariant->unitPrice() : (float) ($product->base_price ?? 0);
+            $initialCompare = ($baseUnit > $fp) ? $baseUnit : null;
+            $totalDiscountPct = $initialCompare ? ($flashPct ?: (int) round(100 - ($fp / $initialCompare) * 100)) : null;
+        } else {
+            $fp = $defaultVariant ? (float) $defaultVariant->unitPrice() : (float) ($product->base_price ?? 0);
+            $initialCompare = null;
+            $totalDiscountPct = null;
+        }
     @endphp
     <div class="row g-4 pro-pdp-page">
         <div class="col-md-5">
             <div class="zm-card p-2 p-md-3">
                 <div class="pro-pdp-gallery pro-pdp-gallery--hero">
-                    <div class="pro-pdp-gallery__zoom-wrap">
+                    <div class="pro-pdp-gallery__zoom-wrap position-relative">
                         <img id="mainImg" src="{{ $pdpMain }}" class="pro-pdp-gallery__main w-100" alt="{{ $product->name }}" title="{{ $product->name }}" loading="eager" fetchpriority="high" width="800" height="1000" decoding="async">
                     </div>
                     @if($galleryUrls->count() > 1)
@@ -251,9 +283,44 @@
                 $isLowStock = $defBuyable && $defStock > 0 && $defStock <= 5;
                 $isOut = ! $defBuyable;
             @endphp
-            <div class="mb-3"><span class="zm-price fs-4" id="pdpPriceNow">{!! '&#8377;' !!}{{ number_format($fp, 0) }}</span>
-                <span class="zm-price-was @if(!($product->compare_price && (float) $product->compare_price > $fp)) d-none @endif" id="pdpPriceWas">@if($product->compare_price && (float) $product->compare_price > $fp){!! '&#8377;' !!}{{ number_format($product->compare_price, 0) }}@endif</span>
+            <div class="mb-3 d-flex flex-wrap align-items-baseline gap-2">
+                <span class="zm-price fs-4" id="pdpPriceNow">{!! '&#8377;' !!}{{ number_format($fp, 0) }}</span>
+                <del class="zm-price-was fs-6 @if(!$initialCompare) d-none @endif" id="pdpPriceWas">@if($initialCompare){!! '&#8377;' !!}{{ number_format($initialCompare, 0) }}@endif</del>
+                <span class="zm-pro-card__off fs-6 fw-bold text-success @if(!$totalDiscountPct) d-none @endif" id="pdpPriceOff">@if($totalDiscountPct){{ $totalDiscountPct }}% {{ __('Off') }}@endif</span>
             </div>
+
+            @if($product->flashSale)
+                <div class="p-2.5 px-3 rounded-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #fef2f2; border: 1px solid #fecaca;">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="rounded-circle d-flex align-items-center justify-content-center text-white flex-shrink-0" style="width: 32px; height: 32px; background: #dc2626; font-size: 0.9rem;">
+                            <i class="bi bi-lightning-fill"></i>
+                        </span>
+                        <div>
+                            <div class="fw-bold text-danger" style="font-size: 0.95rem;">
+                                @php
+                                    $fsPct = (float) ($product->flashSale->discount_percent ?? 0);
+                                @endphp
+                                @if($fsPct > 0)
+                                    {{ __('Special Flash Sale: Extra :pct% OFF', ['pct' => (int) $fsPct]) }}
+                                @elseif($product->flashSale->sale_price)
+                                    {{ __('Special Flash Sale: ₹:price', ['price' => number_format((float) $product->flashSale->sale_price, 0)]) }}
+                                @else
+                                    {{ __('Special Flash Sale') }}
+                                @endif
+                            </div>
+                            <div class="text-muted small">
+                                {{ __('Limited time offer. Discount applied on all variants.') }}
+                            </div>
+                        </div>
+                    </div>
+                    @if($product->flashSale->ends_at)
+                        <div class="text-danger small fw-semibold d-inline-flex align-items-center gap-1">
+                            <i class="bi bi-clock-history"></i>
+                            <span>{{ __('Ends in :time', ['time' => $product->flashSale->ends_at->diffForHumans(null, true)]) }}</span>
+                        </div>
+                    @endif
+                </div>
+            @endif
             <p class="small mb-2 pro-pdp-weight @if(!$initialWeight) d-none @endif" id="pdpWeightRow">
                 <span class="text-muted">{{ __('Weight') }}:</span>
                 <span class="fw-semibold text-dark" id="pdpWeightVal">{{ $initialWeight }}</span>
@@ -398,56 +465,152 @@
                 @endif
             </div>
             <div class="tab-pane fade" id="pdp-tab-rev" role="tabpanel" aria-labelledby="pdp-tab-rev-btn" tabindex="0">
-                @auth
-                    <form action="{{ route('reviews.store', $product) }}" method="post" class="mb-4">
-                        @csrf
-                        <div class="row g-2">
-                            <div class="col-md-2 d-flex align-items-center">
-                                <div class="d-flex align-items-center gap-1" id="pdpReviewStars" style="height: 38px;">
-                                    <input type="hidden" name="rating" id="pdpReviewRatingInput" value="5" required>
-                                    <i class="bi bi-star-fill pdp-review-star" data-value="1" title="1 Star"></i>
-                                    <i class="bi bi-star-fill pdp-review-star" data-value="2" title="2 Stars"></i>
-                                    <i class="bi bi-star-fill pdp-review-star" data-value="3" title="3 Stars"></i>
-                                    <i class="bi bi-star-fill pdp-review-star" data-value="4" title="4 Stars"></i>
-                                    <i class="bi bi-star-fill pdp-review-star" data-value="5" title="5 Stars"></i>
+                <div class="pdp-reviews-wrapper">
+                    <!-- Overall Rating Overview Card (Amazon & Flipkart Style) -->
+                    <div class="pdp-rev-summary-card mb-4 p-3 p-md-4 rounded-3 border bg-light d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="pdp-rev-badge-big d-flex align-items-center justify-content-center fw-bold text-white rounded-3 px-3 py-2 shadow-sm" style="background: #2e7d32; font-size: 1.5rem; min-width: 80px;">
+                                {{ number_format($product->rating_avg, 1) }} <i class="bi bi-star-fill fs-6 ms-1"></i>
+                            </div>
+                            <div>
+                                <h5 class="fw-bold mb-1 text-dark">{{ __('Ratings & Customer Reviews') }}</h5>
+                                <div class="text-muted small">
+                                    <span>{{ $product->rating_count }} {{ __('verified ratings & reviews across India') }}</span>
                                 </div>
                             </div>
-                            <div class="col-md-4"><input type="text" name="title" class="form-control" placeholder="{{ __('Title') }}"></div>
-                            <div class="col-md-6"><input type="text" name="body" class="form-control" placeholder="{{ __('Tell others') }}"></div>
                         </div>
-                        <button class="zm-btn zm-btn-primary btn-sm mt-2" type="submit">{{ __('Submit review') }}</button>
-                    </form>
-                @endauth
-                @if($product->reviews->isNotEmpty())
-                    <div class="pro-pdp-reviews">
-                        <div class="pro-pdp-reviews__grid">
-                            @foreach($product->reviews as $r)
-                                <article class="pro-pdp-review-card">
-                                    <div class="pro-pdp-review-card__top">
-                                        <div class="pro-pdp-review-card__who">
-                                            <span class="pro-pdp-review-card__avatar" aria-hidden="true">{{ mb_substr(trim((string) ($r->user->name ?? __('C'))), 0, 1) }}</span>
-                                            <div class="pro-pdp-review-card__who-text min-w-0">
-                                                <strong>{{ $r->user->name }}</strong>
-                                                @if($r->createdOnLabel())
-                                                    <time class="pro-pdp-review-card__date" datetime="{{ $r->created_at->toDateString() }}">{{ $r->createdOnLabel() }}</time>
+                        @guest
+                            <a href="{{ route('login') }}" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-semibold">
+                                <i class="bi bi-pencil-square me-1"></i> {{ __('Rate & Review Product') }}
+                            </a>
+                        @endguest
+                    </div>
+
+                    @auth
+                        <!-- Amazon / Flipkart Style Review Form Card -->
+                        <div class="pdp-write-review-card border rounded-3 p-3 p-md-4 mb-4 shadow-sm bg-white">
+                            <div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3">
+                                <div>
+                                    <h5 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2">
+                                        <i class="bi bi-pencil-square text-success"></i>
+                                        {{ __('Write a Review') }}
+                                    </h5>
+                                    <p class="text-muted small mb-0">{{ __('Share your honest thoughts to help other customers.') }}</p>
+                                </div>
+                            </div>
+
+                            <form action="{{ route('reviews.store', $product) }}" method="post" id="pdpReviewForm">
+                                @csrf
+                                <!-- Step 1: Overall rating -->
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold text-dark small mb-1">{{ __('Overall rating') }} <span class="text-danger">*</span></label>
+                                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                                        <div class="pdp-review-stars-wrap d-inline-flex align-items-center gap-1 p-2 rounded-2 border bg-light" id="pdpReviewStars" style="cursor: pointer;">
+                                            <input type="hidden" name="rating" id="pdpReviewRatingInput" value="5" required>
+                                            <i class="bi bi-star-fill pdp-review-star is-active" data-value="1" title="1 Star - Poor"></i>
+                                            <i class="bi bi-star-fill pdp-review-star is-active" data-value="2" title="2 Stars - Fair"></i>
+                                            <i class="bi bi-star-fill pdp-review-star is-active" data-value="3" title="3 Stars - Good"></i>
+                                            <i class="bi bi-star-fill pdp-review-star is-active" data-value="4" title="4 Stars - Very Good"></i>
+                                            <i class="bi bi-star-fill pdp-review-star is-active" data-value="5" title="5 Stars - Excellent"></i>
+                                        </div>
+                                        <span class="badge px-3 py-2 fw-semibold" id="pdpRatingLabel" style="background: #e8f5e9; color: #2e7d32; font-size: 0.85rem;">
+                                            ★★★★★ Excellent
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Step 2: Headline / Title -->
+                                <div class="mb-3">
+                                    <label for="reviewTitleInput" class="form-label fw-bold text-dark small mb-1">{{ __('Add a headline') }}</label>
+                                    <input type="text" name="title" id="reviewTitleInput" class="form-control" maxlength="120" placeholder="{{ __('What was most special? e.g. Authentic hill aroma & delicious taste!') }}">
+                                </div>
+
+                                <!-- Step 3: Detailed Review Body -->
+                                <div class="mb-3">
+                                    <label for="reviewBodyInput" class="form-label fw-bold text-dark small mb-1">{{ __('Write your review') }}</label>
+                                    <textarea name="body" id="reviewBodyInput" rows="3" class="form-control" maxlength="2000" placeholder="{{ __('What did you like or dislike? How was the taste, packaging, cooking time, and quality?') }}"></textarea>
+                                </div>
+
+                                <!-- Submit Row -->
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-2 border-top">
+                                    <div class="text-muted small d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-patch-check-fill text-success"></i>
+                                        <span>{{ __('Verified customer review') }}</span>
+                                    </div>
+                                    <button class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2" type="submit" style="background: #2d5a3d; border-color: #2d5a3d;">
+                                        <i class="bi bi-send-fill"></i> {{ __('Submit Review') }}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    @endauth
+
+                    @guest
+                        <div class="pdp-guest-review-cta border rounded-3 p-3 p-md-4 mb-4 text-center bg-white shadow-sm">
+                            <div class="mb-2 text-warning fs-4">
+                                <i class="bi bi-star-fill"></i>
+                                <i class="bi bi-star-fill"></i>
+                                <i class="bi bi-star-fill"></i>
+                                <i class="bi bi-star-fill"></i>
+                                <i class="bi bi-star-fill"></i>
+                            </div>
+                            <h6 class="fw-bold text-dark mb-1">{{ __('Have you used or tasted this product?') }}</h6>
+                            <p class="text-muted small mb-3">{{ __('Share your honest review with genuine buyers across India.') }}</p>
+                            <a href="{{ route('login') }}" class="btn btn-outline-success rounded-pill px-4 fw-semibold">
+                                <i class="bi bi-box-arrow-in-right me-1"></i> {{ __('Sign In to Rate & Review') }}
+                            </a>
+                        </div>
+                    @endguest
+
+                    @if($product->reviews->isNotEmpty())
+                        <div class="pro-pdp-reviews">
+                            <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                                <h6 class="fw-bold mb-0 text-dark">
+                                    {{ __('Customer Reviews') }} ({{ $product->reviews->count() }})
+                                </h6>
+                            </div>
+                            <div class="pro-pdp-reviews__grid d-flex flex-column gap-3">
+                                @foreach($product->reviews as $r)
+                                    <article class="pro-pdp-review-card border rounded-3 p-3 bg-white shadow-sm">
+                                        <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="badge text-white fw-bold d-inline-flex align-items-center gap-1" style="background: {{ $r->rating >= 4 ? '#2e7d32' : ($r->rating == 3 ? '#ca8a04' : '#dc2626') }}; font-size: 0.8rem; padding: 0.25rem 0.55rem; border-radius: 4px;">
+                                                    {{ $r->rating }} <i class="bi bi-star-fill" style="font-size: 0.7rem;"></i>
+                                                </span>
+                                                @if(filled($r->title))
+                                                    <span class="fw-bold text-dark" style="font-size: 0.95rem;">{{ $r->title }}</span>
                                                 @endif
                                             </div>
+                                            @if($r->createdOnLabel())
+                                                <time class="text-muted small" datetime="{{ $r->created_at->toDateString() }}">{{ $r->createdOnLabel() }}</time>
+                                            @endif
                                         </div>
-                                        <span class="pro-pdp-review-card__rating"><i class="bi bi-star-fill" aria-hidden="true"></i> {{ $r->rating }}</span>
-                                    </div>
-                                    @if(filled($r->title))
-                                        <div class="pro-pdp-review-card__title">{{ $r->title }}</div>
-                                    @endif
-                                    @if(filled($r->body))
-                                        <p class="pro-pdp-review-card__body">{{ $r->body }}</p>
-                                    @endif
-                                </article>
-                            @endforeach
+                                        @if(filled($r->body))
+                                            <p class="text-secondary mb-2" style="font-size: 0.92rem; line-height: 1.55;">{{ $r->body }}</p>
+                                        @endif
+                                        <div class="d-flex align-items-center gap-2 pt-2 border-top text-muted small" style="font-size: 0.8rem;">
+                                            <div class="d-flex align-items-center gap-1">
+                                                <span class="rounded-circle bg-light border d-inline-flex align-items-center justify-content-center text-dark fw-bold" style="width: 22px; height: 22px; font-size: 0.75rem;">
+                                                    {{ mb_substr(trim((string) ($r->user->name ?? __('C'))), 0, 1) }}
+                                                </span>
+                                                <span class="fw-semibold text-dark">{{ $r->user->name ?? __('Customer') }}</span>
+                                            </div>
+                                            <span class="mx-1">·</span>
+                                            <span class="text-success fw-medium d-inline-flex align-items-center gap-1">
+                                                <i class="bi bi-patch-check-fill"></i> {{ __('Verified Buyer') }}
+                                            </span>
+                                        </div>
+                                    </article>
+                                @endforeach
+                            </div>
                         </div>
-                    </div>
-                @else
-                    <p class="text-muted mb-0">{{ __('No reviews yet. Be the first to review this product.') }}</p>
-                @endif
+                    @else
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-chat-square-text fs-2 d-block mb-2 text-muted"></i>
+                            <p class="mb-0">{{ __('No reviews yet. Be the first to review this product!') }}</p>
+                        </div>
+                    @endif
+                </div>
             </div>
             <div class="tab-pane fade" id="pdp-tab-qa" role="tabpanel" aria-labelledby="pdp-tab-qa-btn" tabindex="0">
                 <p class="text-muted mb-0">{{ __('Questions and answers will appear here. Chat with the seller for more help.') }}</p>
@@ -517,7 +680,7 @@
         var mainImg = document.getElementById('mainImg');
         var VARIANTS = @json($variantPayload);
         var galleryDefault = @json($pdpMain);
-        var comparePrice = @json($product->compare_price ? (float) $product->compare_price : null);
+        var comparePrice = null;
         var msgOut = @json(__('Out of stock'));
         var msgLeft = @json(__('Only :n left in stock'));
 
@@ -536,6 +699,8 @@
         var stickyPrice = document.getElementById('stickyPriceLabel');
         var pdpPriceNow = document.getElementById('pdpPriceNow');
         var pdpPriceWas = document.getElementById('pdpPriceWas');
+        var pdpPriceOff = document.getElementById('pdpPriceOff');
+        var flashDiscountPercent = @json($flashPct);
         var pdpWeightRow = document.getElementById('pdpWeightRow');
         var pdpWeightVal = document.getElementById('pdpWeightVal');
         var defaultWeight = @json($product->formattedWeightKg());
@@ -626,13 +791,25 @@
         function updatePriceUi(v) {
             if (!v) return;
             var eff = Number(v.effectivePrice);
-            if (pdpPriceNow) pdpPriceNow.textContent = '\u20B9' + eff.toLocaleString();
-            if (stickyPrice) stickyPrice.textContent = '\u20B9' + eff.toLocaleString();
-            if (pdpPriceWas && comparePrice != null && comparePrice > eff) {
-                pdpPriceWas.textContent = '\u20B9' + comparePrice.toLocaleString();
+            if (pdpPriceNow) pdpPriceNow.textContent = '\u20B9' + Math.round(eff).toLocaleString('en-IN');
+            if (stickyPrice) stickyPrice.textContent = '\u20B9' + Math.round(eff).toLocaleString('en-IN');
+            var comp = v.comparePrice != null ? Number(v.comparePrice) : null;
+            if (pdpPriceWas && comp != null && comp > eff) {
+                pdpPriceWas.textContent = '\u20B9' + Math.round(comp).toLocaleString('en-IN');
                 pdpPriceWas.classList.remove('d-none');
             } else if (pdpPriceWas) {
                 pdpPriceWas.classList.add('d-none');
+            }
+            if (pdpPriceOff) {
+                if (comp != null && comp > eff) {
+                    var pct = (flashDiscountPercent && Number(flashDiscountPercent) > 0)
+                        ? Number(flashDiscountPercent)
+                        : Math.round(100 - (eff / comp) * 100);
+                    pdpPriceOff.textContent = pct + '% Off';
+                    pdpPriceOff.classList.remove('d-none');
+                } else {
+                    pdpPriceOff.classList.add('d-none');
+                }
             }
         }
 
@@ -834,21 +1011,37 @@
         var ratingInput = document.getElementById('pdpReviewRatingInput');
         var stars = document.querySelectorAll('.pdp-review-star');
         var container = document.getElementById('pdpReviewStars');
+        var ratingLabel = document.getElementById('pdpRatingLabel');
         if (!ratingInput || !stars.length) return;
 
         var selectedRating = parseInt(ratingInput.value) || 5;
+
+        var ratingLabels = {
+            1: { text: '★☆☆☆☆ Poor', bg: '#fee2e2', color: '#b91c1c' },
+            2: { text: '★★☆☆☆ Fair', bg: '#ffedd5', color: '#c2410c' },
+            3: { text: '★★★☆☆ Good', bg: '#fef9c3', color: '#a16207' },
+            4: { text: '★★★★☆ Very Good', bg: '#e8f5e9', color: '#2e7d32' },
+            5: { text: '★★★★★ Excellent', bg: '#e8f5e9', color: '#2e7d32' }
+        };
 
         function updateStars(rating) {
             stars.forEach(function (star) {
                 var val = parseInt(star.getAttribute('data-value'));
                 if (val <= rating) {
                     star.classList.remove('bi-star');
-                    star.classList.add('bi-star-fill', 'text-warning');
+                    star.classList.add('bi-star-fill');
+                    star.style.color = '#f59e0b';
                 } else {
-                    star.classList.remove('bi-star-fill', 'text-warning');
+                    star.classList.remove('bi-star-fill');
                     star.classList.add('bi-star');
+                    star.style.color = '#cbd5e1';
                 }
             });
+            if (ratingLabel && ratingLabels[rating]) {
+                ratingLabel.textContent = ratingLabels[rating].text;
+                ratingLabel.style.backgroundColor = ratingLabels[rating].bg;
+                ratingLabel.style.color = ratingLabels[rating].color;
+            }
         }
 
         stars.forEach(function (star) {
@@ -926,7 +1119,7 @@
         var closeAfterTimer;
         var nextTickTimer;
         var hideTimer;
-        var VISIBLE_MS = 30000;
+        var VISIBLE_MS = 5000;
         var INTERVAL_MS = 60000;
 
         function showEntry(i) {

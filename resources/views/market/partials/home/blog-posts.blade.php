@@ -16,7 +16,7 @@
                             <img src="{{ \App\Support\OptimizedImage::url($post->imageUrl(), 640) }}" class="pro-blog-card__img" alt="{{ $post->title }}" title="{{ $post->title }}" loading="lazy" width="640" height="400" decoding="async">
                         </a>
                         <div class="pro-blog-card__body">
-                            <div class="pro-blog-card__date">{{ strtoupper(($post->published_at ?? $post->created_at)->format('M Y')) }}</div>
+                            <div class="pro-blog-card__date">{{ ($post->published_at ?? $post->created_at)->format('M d, Y') }}</div>
                             <a href="{{ route('blog.show', $post) }}" class="pro-blog-card__title d-inline-block">{{ $post->title }}</a>
                         </div>
                     </article>

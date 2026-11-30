@@ -117,6 +117,7 @@
                                         <img src="{{ $related->imageUrl() }}" class="pro-blog-card__img" alt="{{ $related->title }}" title="{{ $related->title }}" loading="lazy" width="640" height="400" decoding="async">
                                     </a>
                                     <div class="pro-blog-card__body p-3">
+                                        <div class="pro-blog-card__date mb-1">{{ ($related->published_at ?? $related->created_at)->format('M d, Y') }}</div>
                                         <a href="{{ route('blog.show', $related) }}" class="pro-blog-card__title d-block text-decoration-none">{{ $related->title }}</a>
                                     </div>
                                 </article>

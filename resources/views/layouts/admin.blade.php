@@ -91,6 +91,10 @@
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14.25l6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0c1.1.128 1.907 1.077 1.907 2.185z"/></svg>
                     {{ __('Coupons') }}
                 </a>
+                <a href="{{ route('admin.flash-sales.index') }}" class="admin-sidebar__link {{ request()->routeIs('admin.flash-sales.*') ? 'is-active' : '' }}">
+                    <i class="bi bi-lightning-charge me-2" aria-hidden="true" style="font-size: 1.15rem;"></i>
+                    {{ __('Flash Sales') }}
+                </a>
                 @endif
                 <a href="{{ route('admin.blog-posts.index') }}" class="admin-sidebar__link {{ request()->routeIs('admin.blog-posts.*') ? 'is-active' : '' }}">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v15.512A9 9 0 0112 17.25a8.965 8.965 0 016 2.292v-15.5a8.965 8.965 0 00-6-2.292zM12 6.042v15.5"/></svg>

@@ -3,8 +3,24 @@
 @else
     @php
         $listing = !empty($listing);
-        [$url1, $url2] = $product->cardImageUrls();
+        [$baseUrl1, $baseUrl2] = $product->cardImageUrls();
         $v = $product->defaultVariant($product->variants);
+        $defaultVariantImg = $v ? $v->variantImageUrl() : null;
+        $defaultVariantSecondary = null;
+        if ($v && $defaultVariantImg) {
+            $vGallery = $v->relationLoaded('galleryImages')
+                ? $v->galleryImages
+                : $v->galleryImages()->orderBy('sort_order')->get();
+            foreach ($vGallery as $vg) {
+                $vgUrl = filled($vg->path) ? \App\Models\Product::publicImageUrl($vg->path) : null;
+                if ($vgUrl && $vgUrl !== $defaultVariantImg) {
+                    $defaultVariantSecondary = $vgUrl;
+                    break;
+                }
+            }
+        }
+        $url1 = $defaultVariantImg ?: $baseUrl1;
+        $url2 = $defaultVariantImg ? $defaultVariantSecondary : $baseUrl2;
         $flash = $product->flashSale;
         $hasFlash = (bool) $flash;
         $flashPct = $hasFlash && $flash->discount_percent > 0 ? (int) $flash->discount_percent : null;
@@ -63,6 +79,12 @@
         $pushQvImage($url1);
         if (!empty($url2) && $url2 !== $url1) {
             $pushQvImage($url2);
+        }
+        if (!empty($baseUrl1) && $baseUrl1 !== $url1) {
+            $pushQvImage($baseUrl1);
+        }
+        if (!empty($baseUrl2) && $baseUrl2 !== $url1) {
+            $pushQvImage($baseUrl2);
         }
         foreach ($product->images as $im) {
             $pushQvImage(\App\Models\Product::publicImageUrl($im->path));
@@ -129,11 +151,13 @@
             </div>
             <a href="{{ route('product.show', $product) }}" class="zm-pro-card__link">
                 <img src="{{ \App\Support\OptimizedImage::url($url1, 420) }}"
+                    data-default-src="{{ \App\Support\OptimizedImage::url($baseUrl1, 420) }}"
                     class="zm-pro-card__img zm-pro-card__img--primary" alt="{{ $product->name }}"
                     title="{{ $product->name }}" loading="lazy" fetchpriority="low" width="420" height="560"
                     decoding="async" onerror="this.onerror=null;this.src='{{ $product->namedPlaceholderUrl(false) }}';">
                 @if($url2 && $url2 !== $url1)
                     <img src="{{ \App\Support\OptimizedImage::url($url2, 420) }}"
+                        data-default-src="{{ \App\Support\OptimizedImage::url($baseUrl2 ?: $url2, 420) }}"
                         class="zm-pro-card__img zm-pro-card__img--secondary" alt="{{ $product->name }} — alternate view"
                         title="{{ $product->name }}" loading="lazy" fetchpriority="low" width="420" height="560"
                         decoding="async" onload="this.classList.add('is-loaded')"
@@ -225,11 +249,12 @@
                                     $optBuyable = $vx->isBuyable();
                                     $optPrice = $hasFlash ? (float) $vx->effectivePrice() : (float) $vx->unitPrice();
                                     $optCompare = ($hasFlash && (float) $vx->unitPrice() > $optPrice) ? (float) $vx->unitPrice() : null;
+                                    $optVarImg = $vx->variantImageUrl();
                                 @endphp
                                 <button type="button"
                                     class="zm-pro-card__opt js-card-variant-pill {{ $vx->id === $v->id ? 'is-active' : '' }} {{ $optBuyable ? '' : 'is-disabled' }}"
                                     data-id="{{ $vx->id }}" data-price="{{ $optPrice }}" data-compare="{{ $optCompare ?: '' }}"
-                                    data-buyable="{{ $optBuyable ? '1' : '0' }}" data-image="{{ $vx->variantImageUrl() }}"
+                                    data-buyable="{{ $optBuyable ? '1' : '0' }}" data-image="{{ $optVarImg ? \App\Support\OptimizedImage::url($optVarImg, 420) : '' }}"
                                     data-stock="{{ (int) max(0, $vx->stock_qty) }}" @if(!$optBuyable) disabled aria-disabled="true"
                                     title="{{ __('Out of stock') }}" @endif>
                                     {{ $vx->size ?: $vx->color ?: $vx->label() }}

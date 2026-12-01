@@ -81,7 +81,7 @@ class ProductStorefrontService
     protected function storefrontQuery(): Builder
     {
         return Product::query()
-            ->with(['images', 'vendor', 'variants', 'flashSale', 'menuItem'])
+            ->with(['images', 'vendor', 'variants.galleryImages', 'flashSale', 'menuItem'])
             ->where('is_active', true)
             ->whereHas('vendor', fn ($q) => $q->where('status', 'approved'));
     }

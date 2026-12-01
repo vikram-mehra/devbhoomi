@@ -65,7 +65,7 @@ class ShopController extends Controller
 
     protected function renderMenuListing(MenuItem $menuItem, Request $request)
     {
-        $q = Product::with(['images', 'vendor', 'variants', 'flashSale', 'menuItem'])
+        $q = Product::with(['images', 'vendor', 'variants.galleryImages', 'flashSale', 'menuItem'])
             ->storefront()
             ->whereIn('menu_item_id', MenuItemTree::subtreeIds($menuItem->id));
 
@@ -121,7 +121,7 @@ class ShopController extends Controller
 
     public function search(Request $request)
     {
-        $q = Product::with(['images', 'vendor', 'variants', 'flashSale', 'menuItem'])
+        $q = Product::with(['images', 'vendor', 'variants.galleryImages', 'flashSale', 'menuItem'])
             ->storefront();
 
         $this->applySearchScope($request, $q);

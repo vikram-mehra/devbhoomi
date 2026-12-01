@@ -610,9 +610,18 @@
                             offEl.hidden = true;
                         }
                     }
+                    var cardImg = card.querySelector('.zm-pro-card__img--primary');
+                    var secImg = card.querySelector('.zm-pro-card__img--secondary');
                     if (optImage) {
-                        var cardImg = card.querySelector('.zm-pro-card__img--primary');
                         if (cardImg) cardImg.src = optImage;
+                        if (secImg) secImg.src = optImage;
+                    } else {
+                        if (cardImg && cardImg.getAttribute('data-default-src')) {
+                            cardImg.src = cardImg.getAttribute('data-default-src');
+                        }
+                        if (secImg && secImg.getAttribute('data-default-src')) {
+                            secImg.src = secImg.getAttribute('data-default-src');
+                        }
                     }
                     if (typeof window.syncCartCTAContainers === 'function') {
                         window.syncCartCTAContainers(window.globalCartMap || {});

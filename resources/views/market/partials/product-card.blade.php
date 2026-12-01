@@ -20,7 +20,12 @@
             }
         }
         $url1 = $defaultVariantImg ?: $baseUrl1;
-        $url2 = $defaultVariantImg ? $defaultVariantSecondary : $baseUrl2;
+        if ($defaultVariantImg) {
+            $url2 = $defaultVariantSecondary
+                ?: ($baseUrl2 && $baseUrl2 !== $url1 ? $baseUrl2 : ($baseUrl1 && $baseUrl1 !== $url1 ? $baseUrl1 : null));
+        } else {
+            $url2 = $baseUrl2;
+        }
         $flash = $product->flashSale;
         $hasFlash = (bool) $flash;
         $flashPct = $hasFlash && $flash->discount_percent > 0 ? (int) $flash->discount_percent : null;
@@ -157,7 +162,7 @@
                     decoding="async" onerror="this.onerror=null;this.src='{{ $product->namedPlaceholderUrl(false) }}';">
                 @if($url2 && $url2 !== $url1)
                     <img src="{{ \App\Support\OptimizedImage::url($url2, 420) }}"
-                        data-default-src="{{ \App\Support\OptimizedImage::url($baseUrl2 ?: $url2, 420) }}"
+                        data-default-src="{{ \App\Support\OptimizedImage::url($url2, 420) }}"
                         class="zm-pro-card__img zm-pro-card__img--secondary" alt="{{ $product->name }} — alternate view"
                         title="{{ $product->name }}" loading="lazy" fetchpriority="low" width="420" height="560"
                         decoding="async" onload="this.classList.add('is-loaded')"

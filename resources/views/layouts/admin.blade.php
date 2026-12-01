@@ -103,7 +103,7 @@
                 @include('admin.partials.inventory-nav')
                 @endif
 
-                @if($adminUser->canAccessAnyAdminModule(['orders', 'cart_items', 'showcase', 'coupons', 'flash_sales', 'blog_posts', 'about_page', 'contact_page']))
+                @if($adminUser->canAccessAnyAdminModule(['orders', 'cart_items', 'showcase', 'coupons', 'flash_sales', 'reviews', 'blog_posts', 'about_page', 'contact_page']))
                 <div class="admin-sidebar__label">{{ __('Storefront') }}</div>
                 @if($adminUser->canAccessAdminModule('orders'))
                 <a href="{{ route('admin.orders.index') }}" class="admin-sidebar__link {{ request()->routeIs('admin.orders.*') ? 'is-active' : '' }}">
@@ -130,6 +130,18 @@
                 <a href="{{ route('admin.flash-sales.index') }}" class="admin-sidebar__link {{ request()->routeIs('admin.flash-sales.*') ? 'is-active' : '' }}">
                     <i class="bi bi-lightning-charge me-2" aria-hidden="true" style="font-size: 1.15rem;"></i>
                     {{ __('Flash Sales') }}
+                </a>
+                @endif
+                @if($adminUser->canAccessAdminModule('reviews'))
+                @php
+                    $pendingReviewsBadgeCount = \App\Models\Review::where('is_approved', false)->count();
+                @endphp
+                <a href="{{ route('admin.reviews.index') }}" class="admin-sidebar__link {{ request()->routeIs('admin.reviews.*') ? 'is-active' : '' }}">
+                    <i class="bi bi-star-half me-2" aria-hidden="true" style="font-size: 1.1rem;"></i>
+                    <span class="flex-grow-1">{{ __('Reviews') }}</span>
+                    @if($pendingReviewsBadgeCount > 0)
+                        <span class="badge rounded-pill bg-warning text-dark ms-auto" style="font-size: 0.7rem;">{{ $pendingReviewsBadgeCount }}</span>
+                    @endif
                 </a>
                 @endif
                 @if($adminUser->canAccessAdminModule('blog_posts'))

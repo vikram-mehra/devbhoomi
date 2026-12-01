@@ -13,7 +13,7 @@ class RecommendationService
         $key = $user ? 'rec.user.'.$user->id : 'rec.guest';
 
         return Cache::remember($key, 300, function () use ($user) {
-            $q = Product::query()->with(['images', 'vendor', 'variants', 'flashSale', 'menuItem'])
+            $q = Product::query()->with(['images', 'vendor', 'variants.galleryImages', 'flashSale', 'menuItem'])
                 ->where('is_active', true);
 
             return $q->orderByDesc('sales_count')->orderByDesc('rating_avg')->take(8)->get();

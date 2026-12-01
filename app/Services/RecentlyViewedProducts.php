@@ -56,7 +56,7 @@ class RecentlyViewedProducts
         }
 
         $products = Product::query()
-            ->with(['images', 'vendor', 'variants', 'flashSale', 'menuItem'])
+            ->with(['images', 'vendor', 'variants.galleryImages', 'flashSale', 'menuItem'])
             ->where('is_active', true)
             ->whereIn('id', $ids)
             ->get();

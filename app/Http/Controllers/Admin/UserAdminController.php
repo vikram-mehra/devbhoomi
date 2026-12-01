@@ -4,16 +4,19 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\AdminMenuAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class UserAdminController extends Controller
 {
     public function index(Request $request)
     {
-        if ($request->get('type') === 'admin') {
+        if ($request->get('type') === 'admin' || ! auth()->user()->canAccessAdminModule('users_customers')) {
             return $this->admins($request);
         }
 
@@ -35,8 +38,136 @@ class UserAdminController extends Controller
         }
 
         $users = $q->orderByDesc('id')->paginate(30)->withQueryString();
+        $allModules = AdminMenuAccess::allModules();
+        $totalModules = count($allModules);
 
-        return view('admin.users', compact('users', 'type'));
+        return view('admin.users', compact('users', 'type', 'allModules', 'totalModules'));
+    }
+
+    public function create()
+    {
+        $user = null;
+        $roles = AdminMenuAccess::internalRoles();
+        $permissionGroups = AdminMenuAccess::groups();
+        $roleDefaults = [
+            User::ROLE_ADMIN => AdminMenuAccess::defaultsForRole(User::ROLE_ADMIN),
+            User::ROLE_SEO => AdminMenuAccess::defaultsForRole(User::ROLE_SEO),
+            User::ROLE_STAFF => AdminMenuAccess::defaultsForRole(User::ROLE_STAFF),
+        ];
+        $defaultRole = old('role', User::ROLE_STAFF);
+        $selectedPermissions = old('permissions', AdminMenuAccess::defaultsForRole($defaultRole));
+
+        return view('admin.users-form', compact('user', 'roles', 'permissionGroups', 'roleDefaults', 'selectedPermissions'));
+    }
+
+    public function store(Request $request)
+    {
+        $validKeys = AdminMenuAccess::allKeys();
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:24'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'role' => ['required', Rule::in([User::ROLE_ADMIN, User::ROLE_SEO, User::ROLE_STAFF])],
+            'account_status' => ['required', Rule::in([User::ACCOUNT_ACTIVE, User::ACCOUNT_INACTIVE])],
+            'permissions' => ['required', 'array', 'min:1'],
+            'permissions.*' => ['string', Rule::in($validKeys)],
+        ], [
+            'permissions.required' => __('Please select at least one menu/page for this user.'),
+            'permissions.min' => __('Please select at least one menu/page for this user.'),
+        ]);
+
+        $permissions = AdminMenuAccess::sanitize($data['permissions']);
+
+        $user = User::create([
+            'name' => trim($data['name']),
+            'email' => strtolower(trim($data['email'])),
+            'phone' => filled($data['phone'] ?? null) ? trim($data['phone']) : null,
+            'password' => Hash::make($data['password']),
+            'role' => $data['role'],
+            'admin_permissions' => $permissions,
+            'account_status' => $data['account_status'],
+            'email_verified_at' => now(),
+        ]);
+
+        return redirect()
+            ->route('admin.users.admins')
+            ->with('status', __('Internal user ":name" added with :count menu/page permissions.', [
+                'name' => $user->name,
+                'count' => count($permissions),
+            ]));
+    }
+
+    public function edit(User $user)
+    {
+        $roles = AdminMenuAccess::internalRoles();
+        $permissionGroups = AdminMenuAccess::groups();
+        $roleDefaults = [
+            User::ROLE_ADMIN => AdminMenuAccess::defaultsForRole(User::ROLE_ADMIN),
+            User::ROLE_SEO => AdminMenuAccess::defaultsForRole(User::ROLE_SEO),
+            User::ROLE_STAFF => AdminMenuAccess::defaultsForRole(User::ROLE_STAFF),
+        ];
+        $selectedPermissions = old('permissions', $user->effectiveAdminPermissions());
+
+        return view('admin.users-form', compact('user', 'roles', 'permissionGroups', 'roleDefaults', 'selectedPermissions'));
+    }
+
+    public function update(Request $request, User $user)
+    {
+        $validKeys = AdminMenuAccess::allKeys();
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:24'],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'role' => ['required', Rule::in([User::ROLE_ADMIN, User::ROLE_SEO, User::ROLE_STAFF])],
+            'account_status' => ['required', Rule::in([User::ACCOUNT_ACTIVE, User::ACCOUNT_INACTIVE])],
+            'permissions' => ['required', 'array', 'min:1'],
+            'permissions.*' => ['string', Rule::in($validKeys)],
+        ], [
+            'permissions.required' => __('Please select at least one menu/page for this user.'),
+            'permissions.min' => __('Please select at least one menu/page for this user.'),
+        ]);
+
+        $permissions = AdminMenuAccess::sanitize($data['permissions']);
+
+        // Self-lockout safeguards
+        if ($user->id === auth()->id()) {
+            if ($data['account_status'] !== User::ACCOUNT_ACTIVE) {
+                return back()->withInput()->with('error', __('You cannot deactivate your own account.'));
+            }
+            if (! in_array('users_admins', $permissions, true)) {
+                return back()->withInput()->with('error', __('You cannot remove Admin & Staff Users access from your own account.'));
+            }
+        }
+
+        $payload = [
+            'name' => trim($data['name']),
+            'email' => strtolower(trim($data['email'])),
+            'phone' => filled($data['phone'] ?? null) ? trim($data['phone']) : null,
+            'role' => $data['role'],
+            'admin_permissions' => $permissions,
+            'account_status' => $data['account_status'],
+        ];
+
+        if (! $user->email_verified_at) {
+            $payload['email_verified_at'] = now();
+        }
+
+        if (filled($data['password'] ?? null)) {
+            $payload['password'] = Hash::make($data['password']);
+        }
+
+        $user->update($payload);
+
+        return redirect()
+            ->route('admin.users.admins')
+            ->with('status', __('Access & profile updated for ":name" (:count menus/pages).', [
+                'name' => $user->name,
+                'count' => count($permissions),
+            ]));
     }
 
     public function customers(Request $request)
@@ -74,13 +205,23 @@ class UserAdminController extends Controller
 
     public function updateRole(Request $request, User $user)
     {
-        $request->validate(['role' => 'required|in:user,vendor,admin,seo']);
+        $request->validate(['role' => 'required|in:user,vendor,staff,admin,seo']);
         if ($user->id === auth()->id()) {
             return back()->with('error', 'Cannot change your own role here.');
         }
-        $user->update(['role' => $request->role]);
 
-        return back()->with('status', 'Role updated.');
+        $newRole = $request->role;
+        $update = ['role' => $newRole];
+
+        if (in_array($newRole, [User::ROLE_USER, User::ROLE_VENDOR], true)) {
+            $update['admin_permissions'] = null;
+        } elseif ($user->admin_permissions === null || $user->role !== $newRole) {
+            $update['admin_permissions'] = AdminMenuAccess::defaultsForRole($newRole);
+        }
+
+        $user->update($update);
+
+        return back()->with('status', __('Role updated to :role.', ['role' => $newRole]));
     }
 
     public function destroy(User $user)

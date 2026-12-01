@@ -130,7 +130,7 @@ class OtpController extends Controller
         $user = $otp->findUserByPhone($phone);
 
         if ($user) {
-            if ($user->isAdmin() || $user->isSeo()) {
+            if ($user->isInternalUser()) {
                 throw Msg91OtpException::privilegedAccount();
             }
 

@@ -18,7 +18,7 @@ class EmailVerificationService
 {
     public function requiresVerification(User $user): bool
     {
-        if ($user->isAdmin() || $user->isSeo()) {
+        if ($user->isInternalUser()) {
             return false;
         }
 

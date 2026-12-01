@@ -12,7 +12,7 @@ class VariantLabelAdminController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'role:'.(\App\Models\User::ROLE_ADMIN)]);
+        $this->middleware(['auth', 'admin.access']);
     }
 
     public function index()

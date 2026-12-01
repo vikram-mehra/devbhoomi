@@ -20,11 +20,8 @@ class RedirectIfAuthenticated
             }
 
             $user = Auth::guard($guard)->user();
-            if ($user instanceof User && $user->isAdmin()) {
-                return redirect()->route('admin.dashboard');
-            }
-            if ($user instanceof User && $user->isSeo()) {
-                return redirect()->route('admin.seo.index');
+            if ($user instanceof User && $user->canAccessAdmin()) {
+                return redirect($user->adminHomeUrl());
             }
             if ($user instanceof User && $user->role === User::ROLE_VENDOR) {
                 return redirect()->route('vendor.dashboard');

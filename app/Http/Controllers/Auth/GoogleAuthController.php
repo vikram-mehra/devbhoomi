@@ -69,13 +69,8 @@ class GoogleAuthController extends Controller
         $request->session()->regenerate();
         app(CartService::class)->mergeGuestCart();
 
-        if ($user->isAdmin()) {
-            return AppUrl::redirectIntended(route('admin.dashboard'))
-                ->with('status', __('Signed in with Google.'));
-        }
-
-        if ($user->isSeo()) {
-            return AppUrl::redirectIntended(route('admin.seo.index'))
+        if ($user->canAccessAdmin()) {
+            return AppUrl::redirectIntended($user->adminHomeUrl())
                 ->with('status', __('Signed in with Google.'));
         }
 

@@ -185,7 +185,7 @@ Route::middleware(['auth', 'verified.email'])->group(function () {
     });
 });
 
-Route::middleware(['auth', 'role:admin,seo'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'admin.access'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/menu-items', [MenuItemAdminController::class, 'index'])->name('menu-items.index');
@@ -216,9 +216,7 @@ Route::middleware(['auth', 'role:admin,seo'])->prefix('admin')->name('admin.')->
 
     Route::get('/settings', [SettingAdminController::class, 'edit'])->name('settings.edit');
     Route::post('/settings', [SettingAdminController::class, 'update'])->name('settings.update');
-});
 
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::redirect('/categories', '/admin/menu-items')->name('categories.index');
     Route::redirect('/categories/subcategories', '/admin/menu-items');
 
@@ -234,8 +232,12 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('/users', [UserAdminController::class, 'index'])->name('users.index');
     Route::get('/users/admins', [UserAdminController::class, 'admins'])->name('users.admins');
+    Route::get('/users/create', [UserAdminController::class, 'create'])->name('users.create');
+    Route::post('/users', [UserAdminController::class, 'store'])->name('users.store');
     Route::get('/users/customers', [UserAdminController::class, 'customers'])->name('users.customers');
     Route::get('/users/customers/{user}', [UserAdminController::class, 'show'])->name('users.show');
+    Route::get('/users/{user}/edit', [UserAdminController::class, 'edit'])->name('users.edit');
+    Route::patch('/users/{user}', [UserAdminController::class, 'update'])->name('users.update');
     Route::post('/users/{user}/role', [UserAdminController::class, 'updateRole'])->name('users.role');
     Route::delete('/users/{user}', [UserAdminController::class, 'destroy'])->name('users.destroy');
 

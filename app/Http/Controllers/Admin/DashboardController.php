@@ -14,8 +14,8 @@ class DashboardController extends Controller
     public function index()
     {
         $user = auth()->user();
-        if ($user && $user->isSeo() && ! $user->isAdmin()) {
-            return redirect()->route('admin.seo.index');
+        if ($user && ! $user->canAccessAdminModule('dashboard')) {
+            return redirect($user->adminHomeUrl());
         }
 
         $revenue = (float) Order::where('payment_status', 'paid')->sum('total');

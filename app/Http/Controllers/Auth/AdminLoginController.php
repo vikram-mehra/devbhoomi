@@ -13,11 +13,8 @@ class AdminLoginController extends Controller
         AppUrl::forgetInvalidIntended();
 
         if (auth()->check()) {
-            if (auth()->user()->isAdmin()) {
-                return redirect()->route('admin.dashboard');
-            }
-            if (auth()->user()->isSeo()) {
-                return redirect()->route('admin.seo.index');
+            if (auth()->user()->canAccessAdmin()) {
+                return redirect(auth()->user()->adminHomeUrl());
             }
 
             return redirect()->route('market.home');
@@ -47,14 +44,10 @@ class AdminLoginController extends Controller
             $request->session()->regenerateToken();
 
             return back()->withErrors([
-                'email' => __('This login page is only for admin accounts.'),
+                'email' => __('This account does not have active admin panel access.'),
             ])->onlyInput('email');
         }
 
-        $home = $request->user()->isSeo() && ! $request->user()->isAdmin()
-            ? route('admin.seo.index')
-            : route('admin.dashboard');
-
-        return AppUrl::redirectIntended($home);
+        return AppUrl::redirectIntended($request->user()->adminHomeUrl());
     }
 }

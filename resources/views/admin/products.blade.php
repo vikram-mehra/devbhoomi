@@ -143,7 +143,7 @@
                             <a href="{{ route('admin.products.index') }}" class="btn btn-sm btn-outline-secondary rounded-pill">{{ __('Clear all') }}</a>
                         @endif
                     </div>
-                    @if(auth()->user()->isAdmin())
+                    @if(! auth()->user()->isSeo())
                     <div class="col-12 col-lg-auto ms-lg-auto">
                         <a href="{{ route('admin.products.create') }}" class="btn btn-primary rounded-pill px-4 fw-semibold shadow-sm w-100">
                             <i class="bi bi-plus-lg me-1"></i>{{ __('Add product') }}

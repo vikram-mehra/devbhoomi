@@ -51,8 +51,8 @@ class SettingAdminController extends Controller
 
             // Homepage FAQs
             'faqs' => $faqs,
-            'isAdmin' => auth()->user()->isAdmin(),
-            'activeTab' => (! auth()->user()->isAdmin() && auth()->user()->isSeo()) ? 'faqs' : session('active_tab', 'platform'),
+            'isAdmin' => auth()->user()->canAccessAdminModule('settings'),
+            'activeTab' => (! auth()->user()->canAccessAdminModule('settings')) ? 'faqs' : session('active_tab', 'platform'),
         ];
 
         return view('admin.settings', $settings);
@@ -60,8 +60,8 @@ class SettingAdminController extends Controller
 
     public function update(Request $request)
     {
-        // SEO users have dedicated access to Homepage FAQs (protecting company, billing & platform settings)
-        if (! $request->user()->isAdmin() && $request->user()->isSeo()) {
+        // Users with Homepage FAQs access only (without full Platform Settings access)
+        if (! $request->user()->canAccessAdminModule('settings')) {
             $request->validate([
                 'faqs' => 'nullable|array',
                 'faqs.*.question' => 'nullable|string|max:500',

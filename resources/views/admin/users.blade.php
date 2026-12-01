@@ -3,22 +3,33 @@
 @php
     $isCustomer = ($type ?? 'customer') === 'customer';
     $pageTitle = $isCustomer ? __('Customers') : __('Admin & Staff');
+    $allModules = $allModules ?? \App\Support\AdminMenuAccess::allModules();
+    $totalModules = $totalModules ?? count($allModules);
 @endphp
 
 @section('title', $pageTitle)
 
 @section('content')
 
-    <form method="get" action="{{ $isCustomer ? route('admin.users.customers') : route('admin.users.admins') }}" class="mb-3 d-flex gap-2 align-items-center" style="max-width: 340px;">
-        <div class="input-group input-group-sm">
-            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-            <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="{{ $isCustomer ? __('Search customers…') : __('Search admin/staff…') }}">
-            <button class="btn btn-outline-primary btn-sm">{{ __('Search') }}</button>
-        </div>
-        @if(request()->filled('q'))
-            <a href="{{ $isCustomer ? route('admin.users.customers') : route('admin.users.admins') }}" class="btn btn-sm btn-outline-secondary text-nowrap">{{ __('Reset') }}</a>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <form method="get" action="{{ $isCustomer ? route('admin.users.customers') : route('admin.users.admins') }}" class="d-flex gap-2 align-items-center" style="max-width: 360px; flex: 1 1 240px;">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="{{ $isCustomer ? __('Search customers…') : __('Search admin/staff…') }}">
+                <button class="btn btn-outline-primary btn-sm">{{ __('Search') }}</button>
+            </div>
+            @if(request()->filled('q'))
+                <a href="{{ $isCustomer ? route('admin.users.customers') : route('admin.users.admins') }}" class="btn btn-sm btn-outline-secondary text-nowrap">{{ __('Reset') }}</a>
+            @endif
+        </form>
+
+        @if(! $isCustomer)
+            <a href="{{ route('admin.users.create') }}" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1 shadow-sm">
+                <i class="bi bi-person-plus-fill"></i>
+                {{ __('Add Internal User') }}
+            </a>
         @endif
-    </form>
+    </div>
 
     <div class="card border-0 shadow-sm admin-data-card mb-4">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -28,7 +39,7 @@
                     @if($isCustomer)
                         {{ __('Total registered customer accounts.') }}
                     @else
-                        {{ __('Change role or access level per administrator.') }}
+                        {{ __('Manage internal users (Admin, SEO, Internal User) and assign menu/page access.') }}
                     @endif
                 </span>
             </div>
@@ -41,26 +52,45 @@
                         <tr>
                             <th>{{ __('Name') }}</th>
                             <th>{{ __('Email') }}</th>
-                            <th>{{ __('Email verified') }}</th>
+                            <th>{{ __('Status') }}</th>
                             @if($isCustomer)
                                 <th>{{ __('Orders') }}</th>
                                 <th>{{ __('Joined') }}</th>
                             @else
                                 <th>{{ __('Role') }}</th>
+                                <th>{{ __('Menu / Page Access') }}</th>
                             @endif
                             <th class="text-end">{{ __('Actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($users as $u)
+                            @php
+                                $perms = $u->isInternalUser() ? $u->effectiveAdminPermissions() : [];
+                                $permCount = count($perms);
+                                $isFullAccess = $u->isInternalUser() && $permCount >= $totalModules;
+                            @endphp
                             <tr>
-                                <td class="fw-semibold">{{ $u->name }}</td>
+                                <td class="fw-semibold">
+                                    {{ $u->name }}
+                                    @if($u->id === auth()->id())
+                                        <span class="badge bg-light text-secondary border ms-1 fw-normal">{{ __('You') }}</span>
+                                    @endif
+                                </td>
                                 <td class="small text-break">{{ $u->email }}</td>
                                 <td>
-                                    @if($u->hasVerifiedEmail())
-                                        <span class="admin-chip admin-chip--success">{{ __('Yes') }}</span>
+                                    @if($isCustomer)
+                                        @if($u->hasVerifiedEmail())
+                                            <span class="admin-chip admin-chip--success">{{ __('Verified') }}</span>
+                                        @else
+                                            <span class="admin-chip admin-chip--warning">{{ __('Unverified') }}</span>
+                                        @endif
                                     @else
-                                        <span class="admin-chip admin-chip--warning">{{ __('No') }}</span>
+                                        @if($u->account_status === \App\Models\User::ACCOUNT_INACTIVE)
+                                            <span class="admin-chip admin-chip--danger">{{ __('Inactive') }}</span>
+                                        @else
+                                            <span class="admin-chip admin-chip--success">{{ __('Active') }}</span>
+                                        @endif
                                     @endif
                                 </td>
                                 @if($isCustomer)
@@ -75,20 +105,48 @@
                                 @else
                                     <td>
                                         @if($u->role === 'admin')
-                                            <span class="admin-chip admin-chip--danger">{{ $u->role }}</span>
+                                            <span class="admin-chip admin-chip--danger">{{ __('Admin') }}</span>
                                         @elseif($u->role === 'seo')
-                                            <span class="admin-chip admin-chip--success">{{ $u->role }}</span>
+                                            <span class="admin-chip admin-chip--success">{{ __('SEO') }}</span>
+                                        @elseif($u->role === 'staff')
+                                            <span class="admin-chip admin-chip--info" style="background: rgba(14, 165, 233, 0.14); color: #0369a1;">{{ __('Internal User') }}</span>
                                         @elseif($u->role === 'vendor')
-                                            <span class="admin-chip admin-chip--warning">{{ $u->role }}</span>
+                                            <span class="admin-chip admin-chip--warning">{{ __('Vendor') }}</span>
                                         @else
                                             <span class="admin-chip admin-chip--muted">{{ $u->role }}</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if(! $u->isInternalUser())
+                                            <span class="text-muted small">{{ __('No admin access') }}</span>
+                                        @elseif($isFullAccess)
+                                            <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                                <i class="bi bi-check-all me-1"></i>{{ __('Full Access') }} ({{ $totalModules }}/{{ $totalModules }})
+                                            </span>
+                                        @elseif($permCount === 0)
+                                            <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
+                                                {{ __('No pages assigned') }}
+                                            </span>
+                                        @else
+                                            <div class="d-flex flex-wrap align-items-center gap-1" style="max-width: 280px;">
+                                                <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                                                    {{ $permCount }} / {{ $totalModules }} {{ __('pages') }}
+                                                </span>
+                                                @foreach(array_slice($perms, 0, 3) as $pk)
+                                                    @if(isset($allModules[$pk]))
+                                                        <span class="badge bg-light text-dark border fw-normal" style="font-size: 0.7rem;">{{ $allModules[$pk]['label'] }}</span>
+                                                    @endif
+                                                @endforeach
+                                                @if($permCount > 3)
+                                                    <span class="small text-muted">+{{ $permCount - 3 }} {{ __('more') }}</span>
+                                                @endif
+                                            </div>
                                         @endif
                                     </td>
                                 @endif
                                 <td class="text-end">
                                     <div class="d-inline-flex flex-wrap gap-2 justify-content-end align-items-center">
                                         @if($isCustomer)
-                                            {{-- Customer List Actions: View customer details & View Orders --}}
                                             <a href="{{ route('admin.users.show', $u) }}"
                                                 class="btn btn-sm btn-outline-info d-inline-flex align-items-center gap-1"
                                                 title="{{ __('View customer details and address') }}">
@@ -101,19 +159,27 @@
                                                 <span class="badge bg-primary text-white ms-1">{{ $u->orders_count ?? 0 }}</span>
                                             </a>
                                         @else
-                                            {{-- Admin/Staff Actions: Role change dropdown + Update button --}}
+                                            @if($u->isInternalUser())
+                                                <a href="{{ route('admin.users.edit', $u) }}"
+                                                    class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                                                    title="{{ __('Edit user and menu/page access') }}">
+                                                    <i class="bi bi-sliders"></i>
+                                                    <span>{{ __('Edit / Access') }}</span>
+                                                </a>
+                                            @endif
+
                                             <form method="post" action="{{ route('admin.users.role', $u) }}" class="d-inline-flex gap-1 align-items-center">
                                                 @csrf
-                                                <select name="role" class="form-select form-select-sm" style="width: auto; min-width: 7rem;">
-                                                    <option value="user" @if($u->role==='user') selected @endif>user</option>
-                                                    <option value="vendor" @if($u->role==='vendor') selected @endif>vendor</option>
-                                                    <option value="seo" @if($u->role==='seo') selected @endif>seo</option>
-                                                    <option value="admin" @if($u->role==='admin') selected @endif>admin</option>
+                                                <select name="role" class="form-select form-select-sm" style="width: auto; min-width: 7.5rem;" @if($u->id === auth()->id()) disabled @endif>
+                                                    <option value="admin" @selected($u->role === 'admin')>{{ __('Admin') }}</option>
+                                                    <option value="seo" @selected($u->role === 'seo')>{{ __('SEO') }}</option>
+                                                    <option value="staff" @selected($u->role === 'staff')>{{ __('Internal User') }}</option>
+                                                    <option value="vendor" @selected($u->role === 'vendor')>{{ __('Vendor') }}</option>
+                                                    <option value="user" @selected($u->role === 'user')>{{ __('Customer') }}</option>
                                                 </select>
-                                                <button type="submit" class="btn btn-sm btn-primary">{{ __('Update') }}</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary" @if($u->id === auth()->id()) disabled @endif>{{ __('Save') }}</button>
                                             </form>
 
-                                            {{-- Delete Admin/Staff button --}}
                                             @if($u->id !== auth()->id())
                                                 <button type="button"
                                                     class="btn btn-sm btn-outline-danger"
@@ -136,7 +202,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ $isCustomer ? 6 : 5 }}" class="text-center py-4 text-muted">
+                                <td colspan="6" class="text-center py-4 text-muted">
                                     {{ $isCustomer ? __('No customer accounts found.') : __('No admin or staff accounts found.') }}
                                 </td>
                             </tr>

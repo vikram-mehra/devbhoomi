@@ -10,7 +10,7 @@ class CreateCourierShipmentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() && $this->user()->isAdmin();
+        return $this->user() && $this->user()->canAccessAdminModule('orders');
     }
 
     /**

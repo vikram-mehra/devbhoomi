@@ -487,6 +487,17 @@
                     </div>
 
                     @auth
+                        @if(!empty($userPendingReview))
+                            <div class="alert alert-info border-0 shadow-sm d-flex align-items-start gap-2 mb-4" role="status">
+                                <i class="bi bi-hourglass-split fs-5 text-info flex-shrink-0 mt-1"></i>
+                                <div>
+                                    <div class="fw-bold">{{ __('Your review is awaiting admin approval') }}</div>
+                                    <div class="small text-muted">
+                                        {{ __('Thank you for sharing your feedback! Your review will be visible in the Customer Reviews section once approved by our team.') }}
+                                    </div>
+                                </div>
+                            </div>
+                        @else
                         <!-- Amazon / Flipkart Style Review Form Card -->
                         <div class="pdp-write-review-card border rounded-3 p-3 p-md-4 mb-4 shadow-sm bg-white">
                             <div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3">
@@ -534,8 +545,8 @@
                                 <!-- Submit Row -->
                                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-2 border-top">
                                     <div class="text-muted small d-inline-flex align-items-center gap-1">
-                                        <i class="bi bi-patch-check-fill text-success"></i>
-                                        <span>{{ __('Verified customer review') }}</span>
+                                        <i class="bi bi-shield-check text-success"></i>
+                                        <span>{{ __('Reviews are published after admin approval') }}</span>
                                     </div>
                                     <button class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2" type="submit" style="background: #2d5a3d; border-color: #2d5a3d;">
                                         <i class="bi bi-send-fill"></i> {{ __('Submit Review') }}
@@ -543,6 +554,7 @@
                                 </div>
                             </form>
                         </div>
+                        @endif
                     @endauth
 
                     @guest

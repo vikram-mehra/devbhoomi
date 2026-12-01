@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\SaleAdminController;
 use App\Http\Controllers\Admin\SupplierAdminController;
 use App\Http\Controllers\Admin\WarehouseAdminController;
 use App\Http\Controllers\Admin\ReturnAdminController;
+use App\Http\Controllers\Admin\ReviewAdminController;
 use App\Http\Controllers\Admin\SettingAdminController;
 use App\Http\Controllers\Admin\VariantLabelAdminController;
 use App\Http\Controllers\Admin\ShippingSettingAdminController;
@@ -346,6 +347,12 @@ Route::middleware(['auth', 'admin.access'])->prefix('admin')->name('admin.')->gr
     Route::patch('/flash-sales/{flashSale}', [FlashSaleAdminController::class, 'update'])->name('flash-sales.update');
     Route::delete('/flash-sales/{flashSale}', [FlashSaleAdminController::class, 'destroy'])->name('flash-sales.destroy');
     Route::post('/flash-sales/{flashSale}/toggle', [FlashSaleAdminController::class, 'toggle'])->name('flash-sales.toggle');
+
+    Route::get('/reviews', [ReviewAdminController::class, 'index'])->name('reviews.index');
+    Route::post('/reviews/bulk-approve', [ReviewAdminController::class, 'bulkApprove'])->name('reviews.bulk-approve');
+    Route::post('/reviews/{review}/approve', [ReviewAdminController::class, 'approve'])->name('reviews.approve');
+    Route::post('/reviews/{review}/unapprove', [ReviewAdminController::class, 'unapprove'])->name('reviews.unapprove');
+    Route::delete('/reviews/{review}', [ReviewAdminController::class, 'destroy'])->name('reviews.destroy');
 
     Route::get('/courier-partners', [CourierPartnerAdminController::class, 'index'])->name('courier-partners.index');
     Route::get('/shipping-settings', [ShippingSettingAdminController::class, 'edit'])->name('shipping-settings.edit');

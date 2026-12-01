@@ -1985,6 +1985,12 @@ body.cb-market-pro.is-search-open {
 .zm-pro-card:hover .zm-pro-card__img--secondary {
   opacity: 1;
 }
+.zm-pro-card.is-variant-preview:has(.zm-pro-card__img--secondary):hover .zm-pro-card__img--primary {
+  opacity: 1;
+}
+.zm-pro-card.is-variant-preview:hover .zm-pro-card__img--secondary {
+  opacity: 0;
+}
 @media (prefers-reduced-motion: reduce) {
   .zm-pro-card__img {
     transition: opacity 0.2s ease;

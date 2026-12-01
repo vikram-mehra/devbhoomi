@@ -164,6 +164,11 @@ class AdminMenuAccess
                         'description' => 'Configure time-limited flash sales',
                         'route' => 'admin.flash-sales.index',
                     ],
+                    'reviews' => [
+                        'label' => 'Product Reviews',
+                        'description' => 'Approve, hide, or delete customer product reviews',
+                        'route' => 'admin.reviews.index',
+                    ],
                 ],
             ],
             'content' => [
@@ -363,6 +368,7 @@ class AdminMenuAccess
             'admin.banners.' => ['showcase'],
             'admin.coupons.' => ['coupons'],
             'admin.flash-sales.' => ['flash_sales'],
+            'admin.reviews.' => ['reviews'],
             'admin.blog-posts.' => ['blog_posts'],
             'admin.about-page.' => ['about_page'],
             'admin.contact-page.' => ['contact_page'],

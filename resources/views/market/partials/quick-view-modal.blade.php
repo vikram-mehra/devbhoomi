@@ -3,7 +3,6 @@
     <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
         <div class="modal-content pro-modal">
             <div class="modal-header border-0 pb-0">
-                <h2 class="modal-title h5" id="quickViewModalLabel">{{ __('Quick view') }}</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"
                     aria-label="{{ __('Close') }}"></button>
             </div>

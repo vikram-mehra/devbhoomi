@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\Review;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class ReviewController extends Controller
 {
@@ -22,29 +21,28 @@ class ReviewController extends Controller
             'body' => 'nullable|string|max:2000',
         ]);
 
-        if (Review::where('product_id', $product->id)->where('user_id', auth()->id())->exists()) {
-            return back()->with('error', 'You already reviewed this product.');
+        $existing = Review::where('product_id', $product->id)
+            ->where('user_id', auth()->id())
+            ->first();
+
+        if ($existing) {
+            if (! $existing->is_approved) {
+                return back()->with('error', __('Your review for this product has already been submitted and is awaiting admin approval.'));
+            }
+
+            return back()->with('error', __('You already reviewed this product.'));
         }
 
-        DB::transaction(function () use ($request, $product) {
-            Review::create([
-                'product_id' => $product->id,
-                'user_id' => auth()->id(),
-                'order_id' => $request->order_id,
-                'rating' => $request->rating,
-                'title' => $request->title,
-                'body' => $request->body,
-                'is_approved' => true,
-            ]);
+        Review::create([
+            'product_id' => $product->id,
+            'user_id' => auth()->id(),
+            'order_id' => $request->order_id,
+            'rating' => $request->rating,
+            'title' => $request->title,
+            'body' => $request->body,
+            'is_approved' => false,
+        ]);
 
-            $avg = Review::where('product_id', $product->id)->where('is_approved', true)->avg('rating') ?? 0;
-            $cnt = Review::where('product_id', $product->id)->where('is_approved', true)->count();
-            $product->update([
-                'rating_avg' => round((float) $avg, 2),
-                'rating_count' => $cnt,
-            ]);
-        });
-
-        return back()->with('status', 'Thanks for your review!');
+        return back()->with('status', __('Thanks for your review! It has been submitted and will be visible once approved by admin.'));
     }
 }

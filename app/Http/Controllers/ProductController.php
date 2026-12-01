@@ -30,9 +30,16 @@ class ProductController extends Controller
 
         $recentPurchaseFeed = $this->buildRecentPurchaseFeed($product);
 
+        $userPendingReview = auth()->check()
+            ? \App\Models\Review::where('product_id', $product->id)
+                ->where('user_id', auth()->id())
+                ->where('is_approved', false)
+                ->first()
+            : null;
+
         app(RecentlyViewedProducts::class)->push($product);
 
-        return view('market.product', compact('product', 'related', 'recentPurchaseFeed'));
+        return view('market.product', compact('product', 'related', 'recentPurchaseFeed', 'userPendingReview'));
     }
 
     /**

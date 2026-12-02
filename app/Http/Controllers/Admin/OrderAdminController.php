@@ -20,7 +20,9 @@ class OrderAdminController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Order::query()->with(['user', 'items', 'shippingAddress', 'latestShipment']);
+        $query = Order::query()
+            ->with(['user', 'items', 'shippingAddress', 'latestShipment'])
+            ->whereIn('payment_status', ['paid', 'refunded']);
 
         if (filled($request->user_id)) {
             $query->where('user_id', $request->user_id);
@@ -43,7 +45,7 @@ class OrderAdminController extends Controller
                     ->orWhereHas('shippingAddress', fn ($sq) => $sq->where('phone', 'like', '%'.$request->mobile.'%'));
             });
         }
-        if (filled($request->payment_status)) {
+        if (in_array($request->payment_status, ['paid', 'refunded'], true)) {
             $query->where('payment_status', $request->payment_status);
         }
         $orderStatus = trim((string) $request->input('order_status', ''));
@@ -59,12 +61,13 @@ class OrderAdminController extends Controller
 
         $orders = $query->latest()->paginate(20)->withQueryString();
 
+        $settledBase = Order::query()->whereIn('payment_status', ['paid', 'refunded']);
         $stats = [
-            'total_orders' => (int) Order::count(),
-            'pending_orders' => (int) Order::where('status', 'pending')->count(),
-            'delivered_orders' => (int) Order::where('status', 'delivered')->count(),
+            'total_orders' => (int) (clone $settledBase)->count(),
+            'pending_orders' => (int) (clone $settledBase)->where('status', 'pending')->count(),
+            'delivered_orders' => (int) (clone $settledBase)->where('status', 'delivered')->count(),
             'total_revenue' => (float) Order::where('payment_status', 'paid')->sum('total'),
-            'today_orders' => (int) Order::whereDate('created_at', now()->toDateString())->count(),
+            'today_orders' => (int) (clone $settledBase)->whereDate('created_at', now()->toDateString())->count(),
         ];
 
         $couriers = app(CourierManager::class)->availableDrivers();
@@ -278,7 +281,10 @@ class OrderAdminController extends Controller
     public function export(Request $request)
     {
         $type = $request->input('type', 'csv');
-        $orders = Order::with('user')->latest()->get();
+        $orders = Order::with('user')
+            ->whereIn('payment_status', ['paid', 'refunded'])
+            ->latest()
+            ->get();
         $filename = 'orders-'.now()->format('Ymd-His').($type === 'excel' ? '.xls' : '.csv');
 
         $headers = [

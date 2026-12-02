@@ -18,9 +18,14 @@ class PrepaymentOrderAdminController extends Controller
 {
     public function index(Request $request)
     {
+        $unpaidScope = function ($q) {
+            $q->whereNull('payment_status')
+                ->orWhereNotIn('payment_status', ['paid', 'refunded']);
+        };
+
         $query = Order::query()
             ->with(['user', 'items', 'shippingAddress', 'address', 'latestPaymentLink'])
-            ->whereNotIn('payment_status', ['paid', 'refunded']);
+            ->where($unpaidScope);
 
         if (filled($request->order_id)) {
             $term = trim((string) $request->order_id);
@@ -57,7 +62,7 @@ class PrepaymentOrderAdminController extends Controller
 
         $orders = $query->latest()->paginate(20)->withQueryString();
 
-        $baseUnpaid = Order::query()->whereNotIn('payment_status', ['paid', 'refunded']);
+        $baseUnpaid = Order::query()->where($unpaidScope);
         $stats = [
             'total_unpaid' => (int) (clone $baseUnpaid)->count(),
             'pending_unpaid' => (int) (clone $baseUnpaid)->where('payment_status', 'unpaid')->count(),

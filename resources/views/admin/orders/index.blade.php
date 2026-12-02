@@ -65,10 +65,9 @@
                 <div class="col-6 col-md-4 col-xl-2">
                     <label class="form-label small text-muted mb-1">Payment Status</label>
                     <select class="form-select" name="payment_status">
-                        <option value="">All</option>
-                        @foreach(\App\Models\Order::paymentStatusOptions() as $k => $v)
-                            <option value="{{ $k }}" @selected(request('payment_status') === $k)>{{ $v }}</option>
-                        @endforeach
+                        <option value="">All (Paid &amp; Refunded)</option>
+                        <option value="paid" @selected(request('payment_status') === 'paid')>{{ __('Paid') }}</option>
+                        <option value="refunded" @selected(request('payment_status') === 'refunded')>{{ __('Refunded') }}</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-4 col-xl-2">

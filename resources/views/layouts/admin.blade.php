@@ -113,7 +113,10 @@
                 @endif
                 @if($adminUser->canAccessAdminModule('prepayment_orders'))
                 @php
-                    $unpaidOrdersBadgeCount = \App\Models\Order::whereNotIn('payment_status', ['paid', 'refunded'])->count();
+                    $unpaidOrdersBadgeCount = \App\Models\Order::where(function ($q) {
+                        $q->whereNull('payment_status')
+                            ->orWhereNotIn('payment_status', ['paid', 'refunded']);
+                    })->count();
                 @endphp
                 <a href="{{ route('admin.prepayment-orders.index') }}" class="admin-sidebar__link {{ request()->routeIs('admin.prepayment-orders.*') ? 'is-active' : '' }}">
                     <i class="bi bi-credit-card-2-front me-2" aria-hidden="true" style="font-size: 1.1rem;"></i>

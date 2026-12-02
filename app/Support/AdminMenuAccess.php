@@ -144,6 +144,11 @@ class AdminMenuAccess
                         'description' => 'Manage orders, invoices, labels, status & courier shipments',
                         'route' => 'admin.orders.index',
                     ],
+                    'prepayment_orders' => [
+                        'label' => 'Prepayment Orders',
+                        'description' => 'View unpaid orders, edit order details, and generate payment links',
+                        'route' => 'admin.prepayment-orders.index',
+                    ],
                     'cart_items' => [
                         'label' => 'Customer Carts',
                         'description' => 'View abandoned/active customer cart items',
@@ -363,6 +368,7 @@ class AdminMenuAccess
             'admin.warehouses.' => ['warehouses'],
             'admin.reports.' => ['reports'],
             'admin.orders.' => ['orders'],
+            'admin.prepayment-orders.' => ['prepayment_orders'],
             'admin.cart-items.' => ['cart_items'],
             'admin.showcase.' => ['showcase'],
             'admin.banners.' => ['showcase'],

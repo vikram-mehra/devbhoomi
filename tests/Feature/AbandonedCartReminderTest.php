@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Console\Kernel;
 use App\Jobs\SendAbandonedCartReminderJob;
 use App\Mail\AbandonedCartReminderMail;
+use App\Models\AbandonedCartReminder;
 use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\User;
@@ -64,7 +65,8 @@ class AbandonedCartReminderTest extends TestCase
         $this->assertNotFalse(strpos($html, route('cart.index')));
         $this->assertNotFalse(strpos($html, '200.00'));
         $this->assertFalse(strpos($html, 'Unsubscribe from cart reminders') !== false);
-        $this->assertNotNull($item->fresh()->abandoned_cart_reminder_sent_at);
+        $reminder = AbandonedCartReminder::where('target_key', AbandonedCartReminder::cartKey($user->id))->first();
+        $this->assertNotNull($reminder?->stage_1_sent_at);
         Mail::assertSent(AbandonedCartReminderMail::class, 1);
     }
 
@@ -119,9 +121,10 @@ class AbandonedCartReminderTest extends TestCase
         }
 
         $this->assertSame([1 => 60, 2 => 1440, 3 => 4320], config('abandoned_cart.stages'));
-        $this->assertNotNull($item->fresh()->abandoned_cart_reminder_sent_at);
-        $this->assertNotNull($item->fresh()->abandoned_cart_reminder_2_sent_at);
-        $this->assertNotNull($item->fresh()->abandoned_cart_reminder_3_sent_at);
+        $reminder = AbandonedCartReminder::where('target_key', AbandonedCartReminder::cartKey($user->id))->first();
+        $this->assertNotNull($reminder?->stage_1_sent_at);
+        $this->assertNotNull($reminder?->stage_2_sent_at);
+        $this->assertNotNull($reminder?->stage_3_sent_at);
         Mail::assertSent(AbandonedCartReminderMail::class, 3);
     }
 
@@ -171,19 +174,20 @@ class AbandonedCartReminderTest extends TestCase
     public function test_cart_activity_resets_all_stage_sent_markers(): void
     {
         $user = $this->makeUser();
-        $item = $this->makeCartItem($user);
-        DB::table('cart_items')->where('id', $item->id)->update([
-            'abandoned_cart_reminder_sent_at' => now()->subDays(3),
-            'abandoned_cart_reminder_2_sent_at' => now()->subDays(2),
-            'abandoned_cart_reminder_3_sent_at' => now()->subDay(),
+        $this->makeCartItem($user);
+        AbandonedCartReminder::create([
+            'type' => AbandonedCartReminder::TYPE_CART,
+            'target_key' => AbandonedCartReminder::cartKey($user->id),
+            'user_id' => $user->id,
+            'stage_1_sent_at' => now()->subDays(3),
+            'stage_2_sent_at' => now()->subDays(2),
+            'stage_3_sent_at' => now()->subDay(),
         ]);
 
         app(\App\Services\CartService::class)->recordUserActivity($user->id);
 
-        $item = $item->fresh();
-        $this->assertNull($item->abandoned_cart_reminder_sent_at);
-        $this->assertNull($item->abandoned_cart_reminder_2_sent_at);
-        $this->assertNull($item->abandoned_cart_reminder_3_sent_at);
+        $reminder = AbandonedCartReminder::where('target_key', AbandonedCartReminder::cartKey($user->id))->first();
+        $this->assertNull($reminder);
     }
 
     public function test_skips_a_cart_when_a_paid_order_was_completed_after_cart_activity(): void
@@ -208,7 +212,8 @@ class AbandonedCartReminderTest extends TestCase
         (new SendAbandonedCartReminderJob($user->id, $claim))->handle(app(AbandonedCartReminderService::class));
 
         Mail::assertNothingSent();
-        $this->assertNull($item->fresh()->abandoned_cart_reminder_claim);
+        $reminder = AbandonedCartReminder::where('target_key', AbandonedCartReminder::cartKey($user->id))->first();
+        $this->assertNull($reminder?->claim_token);
     }
 
     public function test_paid_purchase_stops_later_stages_for_the_cart(): void
@@ -261,7 +266,8 @@ class AbandonedCartReminderTest extends TestCase
         $mail = Mail::sent(AbandonedCartReminderMail::class)->first();
         $html = view('emails.customer.abandoned-cart-reminder', get_object_vars($mail))->render();
         $this->assertNotFalse(strpos($html, route('pay.razorpay', $orderId)));
-        $this->assertNotNull(Order::query()->find($orderId)->abandoned_cart_reminder_sent_at);
+        $reminder = AbandonedCartReminder::where('target_key', AbandonedCartReminder::orderKey($orderId))->first();
+        $this->assertNotNull($reminder?->stage_1_sent_at);
     }
 
     public function test_unpaid_checkout_tracks_all_reminder_stages_separately(): void
@@ -285,10 +291,10 @@ class AbandonedCartReminderTest extends TestCase
             (new SendAbandonedCartReminderJob($user->id, $claim, $orderId, $stage))->handle($service);
         }
 
-        $order = Order::query()->findOrFail($orderId);
-        $this->assertNotNull($order->abandoned_cart_reminder_sent_at);
-        $this->assertNotNull($order->abandoned_cart_reminder_2_sent_at);
-        $this->assertNotNull($order->abandoned_cart_reminder_3_sent_at);
+        $reminder = AbandonedCartReminder::where('target_key', AbandonedCartReminder::orderKey($orderId))->first();
+        $this->assertNotNull($reminder?->stage_1_sent_at);
+        $this->assertNotNull($reminder?->stage_2_sent_at);
+        $this->assertNotNull($reminder?->stage_3_sent_at);
         Mail::assertSent(AbandonedCartReminderMail::class, 3);
     }
 
@@ -390,7 +396,8 @@ class AbandonedCartReminderTest extends TestCase
         (new SendAbandonedCartReminderJob($user->id, $claim))->handle(app(AbandonedCartReminderService::class));
 
         Mail::assertNothingSent();
-        $this->assertNull($item->fresh()->abandoned_cart_reminder_claim);
+        $reminder = AbandonedCartReminder::where('target_key', AbandonedCartReminder::cartKey($user->id))->first();
+        $this->assertNull($reminder?->claim_token);
     }
 
     public function test_scheduler_claim_prevents_duplicate_dispatches(): void
@@ -475,8 +482,9 @@ class AbandonedCartReminderTest extends TestCase
         }));
     }
 
-    public function test_migrations_keep_stage_tracking_without_customer_preferences(): void
+    public function test_migrations_backfill_existing_data_into_dedicated_table_and_drop_old_columns(): void
     {
+        Schema::dropIfExists('abandoned_cart_reminders');
         Schema::dropIfExists('cart_items');
         Schema::dropIfExists('orders');
         Schema::dropIfExists('users');
@@ -506,22 +514,57 @@ class AbandonedCartReminderTest extends TestCase
         require_once base_path('database/migrations/2026_10_27_110000_add_abandoned_cart_reminder_stages.php');
         (new \AddAbandonedCartReminderStages())->up();
 
-        $this->assertTrue(Schema::hasColumns('cart_items', [
-            'abandoned_cart_reminder_claim',
-            'abandoned_cart_reminder_claimed_at',
-            'abandoned_cart_reminder_sent_at',
-            'abandoned_cart_reminder_2_sent_at',
-            'abandoned_cart_reminder_3_sent_at',
-        ]));
-        $this->assertFalse(Schema::hasColumn('users', 'abandoned_cart_reminders_enabled'));
-        $this->assertFalse(Schema::hasColumn('users', 'abandoned_cart_reminders_consent_at'));
-        $this->assertTrue(Schema::hasColumns('orders', [
-            'abandoned_cart_reminder_claim',
-            'abandoned_cart_reminder_claimed_at',
-            'abandoned_cart_reminder_sent_at',
-            'abandoned_cart_reminder_2_sent_at',
-            'abandoned_cart_reminder_3_sent_at',
-        ]));
+        // Seed pre-existing production-like reminder rows on cart_items (2 items for 1 user) and orders
+        $userId = DB::table('users')->insertGetId([
+            'name' => 'Legacy Buyer',
+            'email' => 'legacy@example.com',
+            'password' => 'secret',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $sent1 = now()->subDays(2)->startOfSecond();
+        $sent2 = now()->subDay()->startOfSecond();
+        DB::table('cart_items')->insert([
+            [
+                'user_id' => $userId,
+                'abandoned_cart_reminder_sent_at' => $sent1,
+                'abandoned_cart_reminder_2_sent_at' => $sent2,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'user_id' => $userId,
+                'abandoned_cart_reminder_sent_at' => $sent1,
+                'abandoned_cart_reminder_2_sent_at' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+        $orderId = DB::table('orders')->insertGetId([
+            'user_id' => $userId,
+            'abandoned_cart_reminder_sent_at' => $sent1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Run the new dedicated table + backfill migration
+        $migration = require base_path('database/migrations/2026_12_02_130000_create_abandoned_cart_reminders_table.php');
+        $migration->up();
+
+        $this->assertTrue(Schema::hasTable('abandoned_cart_reminders'));
+        $this->assertFalse(Schema::hasColumn('cart_items', 'abandoned_cart_reminder_sent_at'));
+        $this->assertFalse(Schema::hasColumn('orders', 'abandoned_cart_reminder_sent_at'));
+
+        // Verify backfilled rows preserved stage timestamps (1 grouped row for user cart + 1 row for order)
+        $cartReminder = AbandonedCartReminder::where('target_key', AbandonedCartReminder::cartKey($userId))->first();
+        $this->assertNotNull($cartReminder);
+        $this->assertSame($sent1->toDateTimeString(), $cartReminder->stage_1_sent_at->toDateTimeString());
+        $this->assertSame($sent2->toDateTimeString(), $cartReminder->stage_2_sent_at->toDateTimeString());
+        $this->assertNull($cartReminder->stage_3_sent_at);
+
+        $orderReminder = AbandonedCartReminder::where('target_key', AbandonedCartReminder::orderKey($orderId))->first();
+        $this->assertNotNull($orderReminder);
+        $this->assertSame($sent1->toDateTimeString(), $orderReminder->stage_1_sent_at->toDateTimeString());
     }
 
     protected function makeUser(): User
@@ -669,11 +712,6 @@ class AbandonedCartReminderTest extends TestCase
             $table->unsignedBigInteger('user_id')->nullable();
             $table->unsignedBigInteger('product_variant_id');
             $table->unsignedInteger('qty');
-            $table->string('abandoned_cart_reminder_claim', 36)->nullable();
-            $table->timestamp('abandoned_cart_reminder_claimed_at')->nullable();
-            $table->timestamp('abandoned_cart_reminder_sent_at')->nullable();
-            $table->timestamp('abandoned_cart_reminder_2_sent_at')->nullable();
-            $table->timestamp('abandoned_cart_reminder_3_sent_at')->nullable();
             $table->timestamps();
         });
 
@@ -685,11 +723,20 @@ class AbandonedCartReminderTest extends TestCase
             $table->string('status');
             $table->decimal('total', 12, 2)->default(0);
             $table->decimal('wallet_used', 12, 2)->default(0);
-            $table->string('abandoned_cart_reminder_claim', 36)->nullable();
-            $table->timestamp('abandoned_cart_reminder_claimed_at')->nullable();
-            $table->timestamp('abandoned_cart_reminder_sent_at')->nullable();
-            $table->timestamp('abandoned_cart_reminder_2_sent_at')->nullable();
-            $table->timestamp('abandoned_cart_reminder_3_sent_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('abandoned_cart_reminders', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->string('type', 16);
+            $table->string('target_key', 64)->unique();
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->unsignedBigInteger('order_id')->nullable();
+            $table->string('claim_token', 36)->nullable()->index();
+            $table->timestamp('claimed_at')->nullable();
+            $table->timestamp('stage_1_sent_at')->nullable();
+            $table->timestamp('stage_2_sent_at')->nullable();
+            $table->timestamp('stage_3_sent_at')->nullable();
             $table->timestamps();
         });
 

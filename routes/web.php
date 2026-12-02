@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\CouponAdminController;
 use App\Http\Controllers\Admin\FlashSaleAdminController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\OrderAdminController;
+use App\Http\Controllers\Admin\PrepaymentOrderAdminController;
 use App\Http\Controllers\Admin\CartItemAdminController;
 use App\Http\Controllers\Admin\CourierShipmentController;
 use App\Http\Controllers\Admin\CourierPartnerAdminController;
@@ -41,6 +42,7 @@ use App\Http\Controllers\DelhiveryWebhookController;
 use App\Http\Controllers\CourierWebhookController;
 use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PaymentLinkController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReturnRequestController;
 use App\Http\Controllers\ReviewController;
@@ -149,6 +151,12 @@ Route::middleware('not.holiday')->group(function () {
     Route::post('/pay/razorpay/order/{order}', [PaymentController::class, 'createRazorpayOrder'])->name('pay.razorpay.order');
 });
 Route::post('/pay/razorpay/abandon/{order}', [PaymentController::class, 'razorpayAbandon'])->name('pay.razorpay.abandon');
+
+// Direct Prepayment Payment Links (login-free via secure token)
+Route::get('/pay/link/{token}', [PaymentLinkController::class, 'show'])->name('pay.link.show');
+Route::post('/pay/link/{token}/order', [PaymentLinkController::class, 'createRazorpayOrder'])->middleware('throttle:20,1')->name('pay.link.order');
+Route::post('/pay/link/{token}/verify', [PaymentLinkController::class, 'verify'])->name('pay.link.verify');
+Route::post('/pay/link/{token}/dummy', [PaymentLinkController::class, 'dummyComplete'])->name('pay.link.dummy');
 
 Route::get('/track-order', [OrderTrackingController::class, 'show'])->name('orders.track');
 Route::post('/track-order', [OrderTrackingController::class, 'lookup'])->middleware('throttle:8,1')->name('orders.track.lookup');
@@ -316,6 +324,13 @@ Route::middleware(['auth', 'admin.access'])->prefix('admin')->name('admin.')->gr
     Route::post('/orders/{order}/payment', [OrderAdminController::class, 'updatePayment'])->name('orders.payment');
     Route::post('/orders/{order}/shipping', [OrderAdminController::class, 'updateShipping'])->name('orders.shipping');
     Route::post('/orders/{order}/tracking/refresh', [OrderAdminController::class, 'refreshTracking'])->name('orders.tracking.refresh');
+    Route::post('/orders/{order}/send-dispatch-mail', [OrderAdminController::class, 'sendDispatchMail'])->name('orders.send-dispatch-mail');
+
+    Route::get('/prepayment-orders', [PrepaymentOrderAdminController::class, 'index'])->name('prepayment-orders.index');
+    Route::get('/prepayment-orders/{order}/edit', [PrepaymentOrderAdminController::class, 'edit'])->name('prepayment-orders.edit');
+    Route::patch('/prepayment-orders/{order}', [PrepaymentOrderAdminController::class, 'update'])->name('prepayment-orders.update');
+    Route::post('/prepayment-orders/{order}/generate-link', [PrepaymentOrderAdminController::class, 'generatePaymentLink'])->name('prepayment-orders.generate-link');
+    Route::post('/prepayment-orders/{order}/send-link', [PrepaymentOrderAdminController::class, 'sendPaymentLinkEmail'])->name('prepayment-orders.send-link');
 
     Route::get('/returns', [ReturnAdminController::class, 'index'])->name('returns.index');
     Route::patch('/returns/{refund}', [ReturnAdminController::class, 'update'])->name('returns.update');

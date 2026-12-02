@@ -268,6 +268,8 @@ class UserAdminController extends Controller
                 DB::table('shipping_addresses')->whereIn('order_id', $orderIds)->delete();
                 DB::table('order_items')->whereIn('order_id', $orderIds)->delete();
                 DB::table('order_activity_logs')->whereIn('order_id', $orderIds)->delete();
+                DB::table('payment_links')->whereIn('order_id', $orderIds)->delete();
+                DB::table('abandoned_cart_reminders')->whereIn('order_id', $orderIds)->delete();
                 DB::table('coupon_usages')->whereIn('order_id', $orderIds)->delete();
                 DB::table('returns')->whereIn('order_id', $orderIds)->delete();
                 DB::table('orders')->whereIn('id', $orderIds)->delete();
@@ -279,6 +281,7 @@ class UserAdminController extends Controller
             DB::table('returns')->where('user_id', $user->id)->delete();
             DB::table('reviews')->where('user_id', $user->id)->delete();
             DB::table('cart_items')->where('user_id', $user->id)->delete();
+            DB::table('abandoned_cart_reminders')->where('user_id', $user->id)->delete();
             DB::table('wishlists')->where('user_id', $user->id)->delete();
             DB::table('addresses')->where('user_id', $user->id)->delete();
             DB::table('wallet_transactions')->where('user_id', $user->id)->delete();
@@ -292,6 +295,7 @@ class UserAdminController extends Controller
             DB::table('sales')->where('admin_user_id', $user->id)->update(['admin_user_id' => null]);
             DB::table('stock_movements')->where('admin_user_id', $user->id)->update(['admin_user_id' => null]);
             DB::table('warehouse_transfers')->where('admin_user_id', $user->id)->update(['admin_user_id' => null]);
+            DB::table('payment_links')->where('created_by', $user->id)->update(['created_by' => null]);
 
             // Tokens
             $user->tokens()->delete();

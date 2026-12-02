@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AbandonedCartReminder;
 use App\Models\CartItem;
 use App\Models\ProductVariant;
 use Illuminate\Support\Facades\Auth;
@@ -120,12 +121,11 @@ class CartService
             ->where('user_id', $userId)
             ->update([
                 'updated_at' => now(),
-                'abandoned_cart_reminder_claim' => null,
-                'abandoned_cart_reminder_claimed_at' => null,
-                'abandoned_cart_reminder_sent_at' => null,
-                'abandoned_cart_reminder_2_sent_at' => null,
-                'abandoned_cart_reminder_3_sent_at' => null,
             ]);
+
+        AbandonedCartReminder::query()
+            ->where('target_key', AbandonedCartReminder::cartKey($userId))
+            ->delete();
     }
 
     public function mergeGuestCart(): void

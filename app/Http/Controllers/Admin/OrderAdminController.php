@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Services\Courier\CourierManager;
 use App\Services\CouponService;
 use App\Services\DelhiveryTrackingSyncService;
+use App\Services\OrderDispatchMailService;
 use App\Services\StockLedgerService;
 use Illuminate\Http\Response;
 use Illuminate\Http\Request;
@@ -152,9 +153,17 @@ class OrderAdminController extends Controller
             return back()->with('status', 'Shipping details updated.');
         }
 
+        $freshOrder = $order->fresh() ?: $order;
+        if ($previousAwb !== $awb && ! in_array($freshOrder->status, ['cancelled', 'returned', 'delivered'], true)) {
+            if (! $freshOrder->shipped_at) {
+                $freshOrder->forceFill(['shipped_at' => now()])->saveQuietly();
+            }
+            app(OrderDispatchMailService::class)->sendIfDispatched($freshOrder);
+        }
+
         return $this->respondWithTrackingPoll(
             $sync,
-            $order->fresh() ?: $order,
+            $freshOrder,
             'Delhivery AWB saved.'
         );
     }
@@ -253,6 +262,12 @@ class OrderAdminController extends Controller
                         'courier_name' => $courier !== '' ? $courier : null,
                         'tracking_id' => $awb !== '' ? $awb : null,
                     ]);
+                    if ($awb !== '' && ! in_array($order->status, ['cancelled', 'returned', 'delivered'], true)) {
+                        if (! $order->shipped_at) {
+                            $order->forceFill(['shipped_at' => now()])->saveQuietly();
+                        }
+                        app(OrderDispatchMailService::class)->sendIfDispatched($order->fresh() ?: $order);
+                    }
                 }
             }
         }
@@ -344,10 +359,29 @@ class OrderAdminController extends Controller
         return view('admin.orders.shipping-label', compact('order', 'company', 'totalWeight'));
     }
 
+    public function sendDispatchMail(Order $order, OrderDispatchMailService $dispatchMail)
+    {
+        if (! $order->customerDisplayEmail()) {
+            return back()->with('error', __('Customer email is missing on this order.'));
+        }
+
+        $sent = $dispatchMail->sendIfDispatched($order, true);
+
+        return $sent
+            ? back()->with('status', __('Order dispatched email with tracking ID has been sent to :email.', ['email' => $order->customerDisplayEmail()]))
+            : back()->with('error', __('Could not send dispatch email. Please check mail configuration and logs.'));
+    }
+
     private function sendOrderStatusEmail(Order $order, ?string $previousStatus): void
     {
         try {
-            $recipient = $order->customer_email ?: ($order->user->email ?? null);
+            if ($order->status === 'shipped') {
+                app(OrderDispatchMailService::class)->sendIfDispatched($order->fresh() ?: $order);
+
+                return;
+            }
+
+            $recipient = $order->customerDisplayEmail();
             if (! $recipient) {
                 return;
             }

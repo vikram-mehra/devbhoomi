@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Mail\AbandonedCartReminderMail;
+use App\Models\AbandonedCartReminder;
 use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -26,8 +27,9 @@ class AbandonedCartReminderService
         }
 
         $sentColumn = $this->sentColumn($stage);
+        $targetKey = AbandonedCartReminder::cartKey($userId);
 
-        return DB::transaction(function () use ($userId, $cutoff, $claimExpiresBefore, $sentColumn, $stage) {
+        return DB::transaction(function () use ($userId, $cutoff, $claimExpiresBefore, $sentColumn, $stage, $targetKey) {
             $user = User::query()->whereKey($userId)->lockForUpdate()->first();
             if (! $this->canReceive($user)) {
                 return null;
@@ -39,15 +41,29 @@ class AbandonedCartReminderService
                 ->lockForUpdate()
                 ->get();
 
-            if ($items->isEmpty() || $items->contains(function (CartItem $item) use ($cutoff, $claimExpiresBefore, $sentColumn, $stage) {
-                return $item->updated_at === null
-                    || $item->updated_at->gt($cutoff)
-                    || $item->{$sentColumn} !== null
-                    || ($stage > 1 && $item->{$this->sentColumn($stage - 1)} === null)
-                    || ($item->abandoned_cart_reminder_claim !== null
-                        && ($item->abandoned_cart_reminder_claimed_at === null
-                            || $item->abandoned_cart_reminder_claimed_at->gt($claimExpiresBefore)));
+            if ($items->isEmpty() || $items->contains(function (CartItem $item) use ($cutoff) {
+                return $item->updated_at === null || $item->updated_at->gt($cutoff);
             })) {
+                return null;
+            }
+
+            $reminder = AbandonedCartReminder::query()
+                ->where('target_key', $targetKey)
+                ->lockForUpdate()
+                ->first();
+
+            if ($reminder) {
+                if ($reminder->{$sentColumn} !== null) {
+                    return null;
+                }
+                if ($stage > 1 && $reminder->{$this->sentColumn($stage - 1)} === null) {
+                    return null;
+                }
+                if ($reminder->claim_token !== null
+                    && ($reminder->claimed_at === null || $reminder->claimed_at->gt($claimExpiresBefore))) {
+                    return null;
+                }
+            } elseif ($stage > 1) {
                 return null;
             }
 
@@ -64,12 +80,21 @@ class AbandonedCartReminderService
             }
 
             $claim = (string) Str::uuid();
-            DB::table('cart_items')
-                ->where('user_id', $userId)
-                ->update([
-                    'abandoned_cart_reminder_claim' => $claim,
-                    'abandoned_cart_reminder_claimed_at' => now(),
+            if ($reminder) {
+                $reminder->update([
+                    'claim_token' => $claim,
+                    'claimed_at' => now(),
                 ]);
+            } else {
+                AbandonedCartReminder::create([
+                    'type' => AbandonedCartReminder::TYPE_CART,
+                    'target_key' => $targetKey,
+                    'user_id' => $userId,
+                    'order_id' => null,
+                    'claim_token' => $claim,
+                    'claimed_at' => now(),
+                ]);
+            }
 
             return $claim;
         });
@@ -86,8 +111,23 @@ class AbandonedCartReminderService
 
     protected function sendClaimedCart(int $userId, string $claim, int $stage, string $sentColumn): bool
     {
+        $targetKey = AbandonedCartReminder::cartKey($userId);
+
         $user = User::query()->whereKey($userId)->lockForUpdate()->first();
         if (! $this->canReceive($user)) {
+            $this->release($userId, $claim);
+
+            return false;
+        }
+
+        $reminder = AbandonedCartReminder::query()
+            ->where('target_key', $targetKey)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $reminder
+            || $reminder->claim_token !== $claim
+            || $reminder->{$sentColumn} !== null) {
             $this->release($userId, $claim);
 
             return false;
@@ -99,11 +139,7 @@ class AbandonedCartReminderService
             ->lockForUpdate()
             ->get();
 
-        if ($items->isEmpty()
-            || $items->contains(function (CartItem $item) use ($claim, $sentColumn) {
-                return $item->abandoned_cart_reminder_claim !== $claim
-                    || $item->{$sentColumn} !== null;
-            })) {
+        if ($items->isEmpty()) {
             $this->release($userId, $claim);
 
             return false;
@@ -146,11 +182,8 @@ class AbandonedCartReminderService
 
         if (! $this->canReceive($user)
             || $this->hasCompletedOrderSince($userId, $lastActivity)
-            || CartItem::query()
-                ->where('user_id', $userId)
-                ->where('abandoned_cart_reminder_claim', $claim)
-                ->whereNull($sentColumn)
-                ->count() !== $items->count()) {
+            || $reminder->claim_token !== $claim
+            || $reminder->{$sentColumn} !== null) {
             $this->release($userId, $claim);
 
             return false;
@@ -165,14 +198,15 @@ class AbandonedCartReminderService
             $stage
         ));
 
-        DB::table('cart_items')
-            ->where('user_id', $userId)
-            ->where('abandoned_cart_reminder_claim', $claim)
+        DB::table('abandoned_cart_reminders')
+            ->where('target_key', $targetKey)
+            ->where('claim_token', $claim)
             ->whereNull($sentColumn)
             ->update([
-                'abandoned_cart_reminder_claim' => null,
-                'abandoned_cart_reminder_claimed_at' => null,
+                'claim_token' => null,
+                'claimed_at' => null,
                 $sentColumn => now(),
+                'updated_at' => now(),
             ]);
 
         return true;
@@ -189,8 +223,9 @@ class AbandonedCartReminderService
         }
 
         $sentColumn = $this->sentColumn($stage);
+        $targetKey = AbandonedCartReminder::orderKey($orderId);
 
-        return DB::transaction(function () use ($orderId, $cutoff, $claimExpiresBefore, $sentColumn, $stage) {
+        return DB::transaction(function () use ($orderId, $cutoff, $claimExpiresBefore, $sentColumn, $stage, $targetKey) {
             $order = Order::query()
                 ->with('items.variant.product')
                 ->whereKey($orderId)
@@ -201,26 +236,53 @@ class AbandonedCartReminderService
             }
 
             $user = User::query()->whereKey($order->user_id)->lockForUpdate()->first();
-            if (! $this->canReceive($user)
-                || $order->{$sentColumn} !== null
-                || ($stage > 1 && $order->{$this->sentColumn($stage - 1)} === null)
-                || ($order->abandoned_cart_reminder_claim !== null
-                    && ($order->abandoned_cart_reminder_claimed_at === null
-                        || $order->abandoned_cart_reminder_claimed_at->gt($claimExpiresBefore)))
-                || $order->items->filter(function (OrderItem $item) {
-                    return $this->isEligibleProduct($item->variant, (int) $item->qty);
-                })->isEmpty()
+            if (! $this->canReceive($user)) {
+                return null;
+            }
+
+            $reminder = AbandonedCartReminder::query()
+                ->where('target_key', $targetKey)
+                ->lockForUpdate()
+                ->first();
+
+            if ($reminder) {
+                if ($reminder->{$sentColumn} !== null) {
+                    return null;
+                }
+                if ($stage > 1 && $reminder->{$this->sentColumn($stage - 1)} === null) {
+                    return null;
+                }
+                if ($reminder->claim_token !== null
+                    && ($reminder->claimed_at === null || $reminder->claimed_at->gt($claimExpiresBefore))) {
+                    return null;
+                }
+            } elseif ($stage > 1) {
+                return null;
+            }
+
+            if ($order->items->filter(function (OrderItem $item) {
+                return $this->isEligibleProduct($item->variant, (int) $item->qty);
+            })->isEmpty()
                 || $this->hasCompletedOrderSince((int) $order->user_id, $order->created_at)) {
                 return null;
             }
 
             $claim = (string) Str::uuid();
-            DB::table('orders')
-                ->where('id', $orderId)
-                ->update([
-                    'abandoned_cart_reminder_claim' => $claim,
-                    'abandoned_cart_reminder_claimed_at' => now(),
+            if ($reminder) {
+                $reminder->update([
+                    'claim_token' => $claim,
+                    'claimed_at' => now(),
                 ]);
+            } else {
+                AbandonedCartReminder::create([
+                    'type' => AbandonedCartReminder::TYPE_ORDER,
+                    'target_key' => $targetKey,
+                    'user_id' => $order->user_id,
+                    'order_id' => $orderId,
+                    'claim_token' => $claim,
+                    'claimed_at' => now(),
+                ]);
+            }
 
             return $claim;
         });
@@ -237,6 +299,8 @@ class AbandonedCartReminderService
 
     protected function sendClaimedOrder(int $orderId, string $claim, int $stage, string $sentColumn): bool
     {
+        $targetKey = AbandonedCartReminder::orderKey($orderId);
+
         $order = Order::query()
             ->with('items.variant.product')
             ->whereKey($orderId)
@@ -245,11 +309,17 @@ class AbandonedCartReminderService
         $user = $order
             ? User::query()->whereKey($order->user_id)->lockForUpdate()->first()
             : null;
+        $reminder = AbandonedCartReminder::query()
+            ->where('target_key', $targetKey)
+            ->lockForUpdate()
+            ->first();
+
         if (! $order
+            || ! $reminder
             || ! $this->canReceive($user)
             || ! $this->isUnpaidOrderEligible($order)
-            || $order->abandoned_cart_reminder_claim !== $claim
-            || $order->{$sentColumn} !== null
+            || $reminder->claim_token !== $claim
+            || $reminder->{$sentColumn} !== null
             || $order->created_at->gt(now()->subMinutes($this->delayMinutes($stage)))
             || $order->items->filter(function (OrderItem $item) {
                 return $this->isEligibleProduct($item->variant, (int) $item->qty);
@@ -275,8 +345,8 @@ class AbandonedCartReminderService
 
         if (! $this->canReceive($user)
             || ! $this->isUnpaidOrderEligible($order)
-            || $order->abandoned_cart_reminder_claim !== $claim
-            || $order->{$sentColumn} !== null
+            || $reminder->claim_token !== $claim
+            || $reminder->{$sentColumn} !== null
             || $this->hasCompletedOrderSince((int) $order->user_id, $order->created_at)) {
             $this->releaseOrder($orderId, $claim);
 
@@ -292,14 +362,15 @@ class AbandonedCartReminderService
             $stage
         ));
 
-        DB::table('orders')
-            ->where('id', $orderId)
-            ->where('abandoned_cart_reminder_claim', $claim)
+        DB::table('abandoned_cart_reminders')
+            ->where('target_key', $targetKey)
+            ->where('claim_token', $claim)
             ->whereNull($sentColumn)
             ->update([
-                'abandoned_cart_reminder_claim' => null,
-                'abandoned_cart_reminder_claimed_at' => null,
+                'claim_token' => null,
+                'claimed_at' => null,
                 $sentColumn => now(),
+                'updated_at' => now(),
             ]);
 
         return true;
@@ -307,23 +378,25 @@ class AbandonedCartReminderService
 
     public function release(int $userId, string $claim): void
     {
-        DB::table('cart_items')
-            ->where('user_id', $userId)
-            ->where('abandoned_cart_reminder_claim', $claim)
+        DB::table('abandoned_cart_reminders')
+            ->where('target_key', AbandonedCartReminder::cartKey($userId))
+            ->where('claim_token', $claim)
             ->update([
-                'abandoned_cart_reminder_claim' => null,
-                'abandoned_cart_reminder_claimed_at' => null,
+                'claim_token' => null,
+                'claimed_at' => null,
+                'updated_at' => now(),
             ]);
     }
 
     public function releaseOrder(int $orderId, string $claim): void
     {
-        DB::table('orders')
-            ->where('id', $orderId)
-            ->where('abandoned_cart_reminder_claim', $claim)
+        DB::table('abandoned_cart_reminders')
+            ->where('target_key', AbandonedCartReminder::orderKey($orderId))
+            ->where('claim_token', $claim)
             ->update([
-                'abandoned_cart_reminder_claim' => null,
-                'abandoned_cart_reminder_claimed_at' => null,
+                'claim_token' => null,
+                'claimed_at' => null,
+                'updated_at' => now(),
             ]);
     }
 
@@ -364,16 +437,7 @@ class AbandonedCartReminderService
 
     protected function sentColumn(int $stage): string
     {
-        $columns = [
-            1 => 'abandoned_cart_reminder_sent_at',
-            2 => 'abandoned_cart_reminder_2_sent_at',
-            3 => 'abandoned_cart_reminder_3_sent_at',
-        ];
-        if (! isset($columns[$stage])) {
-            throw new \InvalidArgumentException("Unknown abandoned-cart reminder stage: {$stage}");
-        }
-
-        return $columns[$stage];
+        return AbandonedCartReminder::stageColumn($stage);
     }
 
     protected function hasCompletedOrderSince(int $userId, ?Carbon $lastActivity): bool

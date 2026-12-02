@@ -287,7 +287,9 @@ class CourierManager
     {
         $reference = $request ? $request->reference : $this->requests->reference($order, $courier);
 
-        DB::transaction(function () use ($order, $courier, $request, $result, $reference) {
+        $shouldSendDispatchMail = false;
+
+        DB::transaction(function () use ($order, $courier, $request, $result, $reference, &$shouldSendDispatchMail) {
             $payload = [
                 'order_id' => $order->id,
                 'courier_partner' => $courier,
@@ -321,8 +323,13 @@ class CourierManager
                     'status' => in_array($order->status, ['delivered', 'cancelled', 'returned'], true) ? $order->status : 'shipped',
                     'shipped_at' => $order->shipped_at ?: now(),
                 ]);
+                $shouldSendDispatchMail = true;
             }
         });
+
+        if ($shouldSendDispatchMail) {
+            app(\App\Services\OrderDispatchMailService::class)->sendIfDispatched($order->fresh() ?: $order);
+        }
     }
 
     protected function safeRequest(Order $order, string $courier): ?ShipmentRequest

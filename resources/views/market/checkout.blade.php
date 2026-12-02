@@ -182,7 +182,7 @@
                             @endguest
                             <div class="col-md-6">
                                 <label class="pro-checkout-field-label" for="checkoutNameInput">{{ __('Full name') }} <span class="text-danger">*</span></label>
-                                <input class="pro-checkout-input js-checkout-name-field" name="name" id="checkoutNameInput" placeholder="{{ __('Full name') }}" value="{{ old('name', auth()->user()?->name) }}">
+                                <input class="pro-checkout-input js-checkout-name-field w-100" name="name" id="checkoutNameInput" placeholder="{{ __('Full name') }}" value="{{ old('name', auth()->user()?->name) }}">
                                 <div class="js-name-validation-error text-danger small mt-1" style="display:none;"></div>
                             </div>
                             <div class="col-md-6">
@@ -213,11 +213,11 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="pro-checkout-field-label" for="checkoutCityInput">{{ __('City') }} <span class="text-danger">*</span></label>
-                                <input class="pro-checkout-input js-checkout-city-field" name="city" id="checkoutCityInput" placeholder="{{ __('City') }}" value="{{ old('city') }}" readonly style="background-color: #f8fafc; cursor: not-allowed;">
+                                <input class="pro-checkout-input js-checkout-city-field w-100" name="city" id="checkoutCityInput" placeholder="{{ __('City') }}" value="{{ old('city') }}" readonly style="background-color: #f8fafc; cursor: not-allowed;">
                             </div>
                             <div class="col-md-4">
                                 <label class="pro-checkout-field-label" for="checkoutStateInput">{{ __('State') }} <span class="text-danger">*</span></label>
-                                <input class="pro-checkout-input js-checkout-state-field" name="state" id="checkoutStateInput" placeholder="{{ __('State') }}" value="{{ old('state') }}" readonly style="background-color: #f8fafc; cursor: not-allowed;">
+                                <input class="pro-checkout-input js-checkout-state-field w-100" name="state" id="checkoutStateInput" placeholder="{{ __('State') }}" value="{{ old('state') }}" readonly style="background-color: #f8fafc; cursor: not-allowed;">
                             </div>
                         </div>
                     </div>
@@ -302,15 +302,56 @@
                                 $p = $v->product;
                                 $unit = $v->effectivePrice();
                                 $line = $unit * $item->qty;
-                                $cartImg = \App\Models\Product::publicImageUrl($p->images->first()?->path) ?? $p->namedPlaceholderUrl();
+                                $cartImg = $v->variantImageUrl() ?? \App\Models\Product::publicImageUrl($p->images->first()?->path) ?? $p->namedPlaceholderUrl();
+                                $stock = max(0, (int) ($v->stock_qty ?? 10));
+                                $maxAllowed = min(10, $stock);
+                                $isMaxed = $item->qty >= $maxAllowed;
+                                $compareUnit = ($p->flashSale && (float) $v->unitPrice() > $unit)
+                                    ? (float) $v->unitPrice()
+                                    : null;
                             @endphp
-                            <li class="pro-checkout-line js-checkout-item-line" data-cart-id="{{ $item->id }}" data-variant-id="{{ $v->id }}" data-unit-price="{{ $unit }}">
-                                <img src="{{ $cartImg }}" alt="" class="pro-checkout-line__img" width="56" height="56" loading="lazy" decoding="async">
+                            <li class="pro-checkout-line js-checkout-item-line"
+                                data-cart-id="{{ $item->id }}"
+                                data-item-id="{{ $item->id }}"
+                                data-variant-id="{{ $v->id }}"
+                                data-unit-price="{{ $unit }}"
+                                data-stock="{{ $stock }}"
+                                data-max="{{ $maxAllowed }}">
+                                <a href="{{ route('product.show', $p) }}" class="pro-cart-item-img-wrap flex-shrink-0">
+                                    <img src="{{ $cartImg }}" alt="{{ $p->name }}" width="72" height="72" loading="lazy" decoding="async">
+                                </a>
                                 <div class="pro-checkout-line__mid">
-                                    <div class="pro-checkout-line__name">{{ $p->name }}</div>
-                                    <div class="pro-checkout-line__meta">₹{{ number_format($unit, 2) }} × <span class="js-checkout-line-qty">{{ $item->qty }}</span></div>
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <a href="{{ route('product.show', $p) }}" class="pro-checkout-line__name text-decoration-none">{{ $p->name }}</a>
+                                        <button type="button" class="btn btn-link p-0 border-0 js-checkout-remove-btn" title="{{ __('Remove item') }}" aria-label="{{ __('Remove item') }}">
+                                            <i class="bi bi-trash3"></i>
+                                        </button>
+                                    </div>
+                                    @if($v->label() !== 'Default')
+                                        <div class="mt-1">
+                                            <span class="pro-cart-item-variant">{{ $v->label() }}</span>
+                                        </div>
+                                    @endif
+                                    <div class="pro-checkout-line__footer">
+                                        <div class="pro-drawer-qty-container pro-checkout-qty-container">
+                                            <button type="button" class="btn p-0 border-0 js-checkout-qty-minus" style="visibility: {{ $item->qty < 2 ? 'hidden' : 'visible' }};" title="{{ __('Decrease quantity') }}" aria-label="{{ __('Decrease quantity') }}">
+                                                <i class="bi bi-dash"></i>
+                                            </button>
+                                            <span class="js-checkout-qty-val js-checkout-line-qty">{{ $item->qty }}</span>
+                                            <button type="button" class="btn p-0 border-0 js-checkout-qty-plus"
+                                                @if($isMaxed) aria-disabled="true" style="opacity: 0.35; cursor: not-allowed;" @endif
+                                                title="{{ __('Increase quantity') }}" aria-label="{{ __('Increase quantity') }}">
+                                                <i class="bi bi-plus"></i>
+                                            </button>
+                                        </div>
+                                        <div class="pro-checkout-line__price-wrap">
+                                            @if($compareUnit)
+                                                <span class="text-muted text-decoration-line-through pro-checkout-line__compare js-checkout-line-compare" data-compare-unit="{{ $compareUnit }}">₹{{ number_format($compareUnit * $item->qty, 2) }}</span>
+                                            @endif
+                                            <span class="pro-checkout-line__price js-checkout-line-price">₹{{ number_format($line, 2) }}</span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div class="pro-checkout-line__price js-checkout-line-price">₹{{ number_format($line, 2) }}</div>
                             </li>
                         @endforeach
                     </ul>
@@ -545,7 +586,13 @@ document.addEventListener('DOMContentLoaded', function () {
         var body = new FormData();
         body.append('_token', csrfToken);
         appendPincodeFields(body);
-        if (couponInput && couponInput.value) body.append('coupon_code', couponInput.value);
+        if (couponApplied && couponInput && couponInput.value) {
+            body.append('coupon_code', couponInput.value);
+        }
+        var em = document.getElementById('checkoutEmailInput');
+        if (em && em.value) body.append('email', em.value.trim());
+        var ph = document.getElementById('checkoutPhoneInput');
+        if (ph && ph.value) body.append('phone', ph.value.trim());
         fetch(quoteUrl, {
             method: 'POST',
             headers: {
@@ -559,6 +606,15 @@ document.addEventListener('DOMContentLoaded', function () {
         .then(function (res) {
             if (!res.ok || !res.data) return;
             updateTotals(res.data.discount, res.data.tax, res.data.shipping_charge, res.data.shipping_label);
+            if (couponApplied && couponMsg) {
+                if (res.data.coupon_error) {
+                    couponMsg.textContent = res.data.coupon_error;
+                    couponMsg.className = 'small mt-2 mb-1 text-danger';
+                } else if (parseFloat(res.data.discount) > 0 && couponInput && couponInput.value.trim()) {
+                    couponMsg.textContent = 'Coupon ' + couponInput.value.trim().toUpperCase() + ' applied.';
+                    couponMsg.className = 'small mt-2 mb-1 text-success';
+                }
+            }
             var hint = document.getElementById('checkoutShippingHint');
             if (hint && res.data.weight_grams > 0) {
                 hint.hidden = false;
@@ -602,10 +658,37 @@ document.addEventListener('DOMContentLoaded', function () {
             if (line) {
                 var unit = parseFloat(line.getAttribute('data-unit-price')) || 0;
                 var qty = parseInt(it.qty, 10) || 1;
-                var qtyEl = line.querySelector('.js-checkout-line-qty');
+                var stock = typeof it.stock !== 'undefined' ? parseInt(it.stock, 10) : (parseInt(line.getAttribute('data-stock'), 10) || 10);
+                var maxQty = typeof it.max_qty !== 'undefined' ? parseInt(it.max_qty, 10) : Math.min(10, stock);
+                line.setAttribute('data-stock', String(stock));
+                line.setAttribute('data-max', String(maxQty));
+
+                var qtyEl = line.querySelector('.js-checkout-qty-val') || line.querySelector('.js-checkout-line-qty');
                 var priceEl = line.querySelector('.js-checkout-line-price');
+                var compareEl = line.querySelector('.js-checkout-line-compare');
+                var minusBtn = line.querySelector('.js-checkout-qty-minus');
+                var plusBtn = line.querySelector('.js-checkout-qty-plus');
+
                 if (qtyEl) qtyEl.textContent = qty;
                 if (priceEl) priceEl.textContent = formatMoney(unit * qty);
+                if (compareEl) {
+                    var compareUnit = parseFloat(compareEl.getAttribute('data-compare-unit')) || 0;
+                    compareEl.textContent = formatMoney(compareUnit * qty);
+                }
+                if (minusBtn) {
+                    minusBtn.style.visibility = qty < 2 ? 'hidden' : 'visible';
+                }
+                if (plusBtn) {
+                    if (qty >= maxQty) {
+                        plusBtn.setAttribute('aria-disabled', 'true');
+                        plusBtn.style.opacity = '0.35';
+                        plusBtn.style.cursor = 'not-allowed';
+                    } else {
+                        plusBtn.removeAttribute('aria-disabled');
+                        plusBtn.style.opacity = '';
+                        plusBtn.style.cursor = '';
+                    }
+                }
             } else {
                 hasNewItems = true;
             }

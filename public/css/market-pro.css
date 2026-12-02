@@ -8723,10 +8723,11 @@ body.cb-market-pro .bi {
 }
 .cb-market-pro .pro-checkout-line {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.75rem;
-  padding: 0.65rem 0;
+  padding: 0.75rem 0;
   border-bottom: 1px solid #f1f5f9;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 .cb-market-pro .pro-checkout-line:last-child {
   border-bottom: none;
@@ -8736,7 +8737,6 @@ body.cb-market-pro .bi {
   height: 80px;
   object-fit: contain;
   background-color: #f8fafc;
-  /* padding: 2px; */
   border-radius: 12px;
   border: 1px solid var(--pro-checkout-border);
   flex-shrink: 0;
@@ -8753,17 +8753,44 @@ body.cb-market-pro .bi {
   font-size: 0.875rem;
   color: #1e293b;
   line-height: 1.35;
+  display: block;
+  transition: color 0.15s ease;
+}
+.cb-market-pro .pro-checkout-line__name:hover {
+  color: var(--pro-primary, #0f766e);
 }
 .cb-market-pro .pro-checkout-line__meta {
-  font-size: 0.75rem;
+  font-size: 0.725rem;
   color: var(--pro-checkout-muted);
-  margin-top: 0.15rem;
+  margin-top: 0.1rem;
 }
 .cb-market-pro .pro-checkout-line__price {
-  font-size: 0.9rem;
+  font-size: 0.925rem;
   font-weight: 800;
   color: var(--pro-checkout-accent);
   flex-shrink: 0;
+  line-height: 1.2;
+}
+.cb-market-pro .pro-checkout-line__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+.cb-market-pro .pro-checkout-line__price-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.cb-market-pro .pro-checkout-line__compare {
+  font-size: 0.78rem;
+  line-height: 1.2;
 }
 .cb-market-pro .pro-checkout-coupon-chip {
   border: 2px dashed #d4d4d8;
@@ -9574,7 +9601,8 @@ body.cb-market-pro .bi {
   display: inline-flex;
   align-items: center;
 }
-.js-drawer-qty-minus, .js-drawer-qty-plus {
+.js-drawer-qty-minus, .js-drawer-qty-plus,
+.js-checkout-qty-minus, .js-checkout-qty-plus {
   width: 24px;
   height: 24px;
   display: flex;
@@ -9583,22 +9611,27 @@ body.cb-market-pro .bi {
   color: #475569 !important;
   transition: transform 0.1s ease, color 0.15s ease;
 }
-.js-drawer-qty-minus:hover, .js-drawer-qty-plus:hover {
+.js-drawer-qty-minus:hover, .js-drawer-qty-plus:hover,
+.js-checkout-qty-minus:hover, .js-checkout-qty-plus:hover {
   color: var(--pro-primary, #0f766e) !important;
   transform: scale(1.15);
 }
-.js-drawer-qty-val {
+.js-drawer-qty-val,
+.js-checkout-qty-val {
   font-size: 0.85rem;
   font-weight: 600;
   color: #1e293b;
   min-width: 20px;
   text-align: center;
 }
-.js-drawer-remove-btn {
+.js-drawer-remove-btn,
+.js-checkout-remove-btn {
   color: #94a3b8 !important;
   transition: color 0.2s ease, transform 0.15s ease;
+  flex-shrink: 0;
 }
-.js-drawer-remove-btn:hover {
+.js-drawer-remove-btn:hover,
+.js-checkout-remove-btn:hover {
   color: #ef4444 !important;
   transform: scale(1.1);
 }
@@ -10745,4 +10778,129 @@ body.holiday-modal-open .pro-announcement {
   0% { opacity: 0.2; transform: scale(0.6); }
   50% { opacity: 1; transform: scale(1.3); }
   100% { opacity: 0.25; transform: scale(0.7); }
+}
+
+@media (max-width: 575.98px) {
+  .cb-market-pro .pro-checkout-line {
+    gap: 0.6rem;
+  }
+  .cb-market-pro .pro-checkout-line .pro-cart-item-img-wrap {
+    height: 64px;
+  }
+  .cb-market-pro .pro-checkout-line .pro-checkout-qty-container {
+    height: 26px;
+    padding: 0 4px;
+  }
+  .cb-market-pro .pro-checkout-line .js-checkout-qty-minus,
+  .cb-market-pro .pro-checkout-line .js-checkout-qty-plus {
+    width: 22px;
+    height: 22px;
+  }
+  .cb-market-pro .pro-checkout-line .js-checkout-qty-val {
+    font-size: 0.8rem;
+    min-width: 18px;
+  }
+  .cb-market-pro .pro-checkout-line__footer {
+    gap: 0.35rem;
+  }
+  .cb-market-pro .pro-checkout-line__price-wrap {
+    gap: 0.25rem;
+  }
+  .cb-market-pro .pro-checkout-line__compare {
+    font-size: 0.72rem;
+  }
+  .cb-market-pro .pro-checkout-line__price {
+    font-size: 0.85rem;
+  }
+}
+
+/* —— Homepage Blog: 4-col grid on desktop, Swiper slider on mobile —— */
+.cb-market-pro .pro-blog-swiper__slide > .pro-blog-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.cb-market-pro .pro-blog-swiper__slide .pro-blog-card__body {
+  flex: 1 1 auto;
+}
+@media (min-width: 768px) {
+  .cb-market-pro .pro-blog-swiper.swiper {
+    overflow: visible;
+    padding: 0;
+  }
+  .cb-market-pro .pro-blog-swiper__wrapper {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    transform: none !important;
+  }
+  .cb-market-pro .pro-blog-swiper__slide {
+    width: auto !important;
+    margin-right: 0 !important;
+    height: auto;
+    display: flex;
+  }
+  .cb-market-pro .pro-blog-swiper__nav,
+  .cb-market-pro .pro-blog-swiper__dots {
+    display: none !important;
+  }
+}
+@media (max-width: 767.98px) {
+  .cb-market-pro .pro-blog-swiper.swiper {
+    position: relative;
+    overflow: hidden;
+    padding: 0.15rem 0 2.5rem;
+    --swiper-navigation-size: 36px;
+    --swiper-navigation-sides-offset: 6px;
+  }
+  .cb-market-pro .pro-blog-swiper__wrapper {
+    display: flex;
+    align-items: stretch;
+  }
+  .cb-market-pro .pro-blog-swiper__slide {
+    height: auto;
+    display: flex;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    width: calc(100% - 3.25rem);
+  }
+  .cb-market-pro .pro-blog-swiper__nav {
+    width: 36px;
+    height: 36px;
+    top: 38%;
+    margin-top: 0;
+    transform: translateY(-50%);
+    z-index: 8;
+    border-radius: 50%;
+    background: #fff;
+    color: #1a1a1a;
+    border: none;
+    box-shadow: 0 2px 14px rgba(15, 23, 42, 0.14), 0 1px 4px rgba(15, 23, 42, 0.08);
+    transition: background 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+  }
+  .cb-market-pro .pro-blog-swiper__nav::after {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .cb-market-pro .pro-blog-swiper__nav.swiper-button-disabled {
+    opacity: 0.28;
+    pointer-events: none;
+  }
+  .cb-market-pro .pro-blog-swiper .swiper-button-prev {
+    left: var(--swiper-navigation-sides-offset, 6px);
+    right: auto;
+  }
+  .cb-market-pro .pro-blog-swiper .swiper-button-next {
+    right: var(--swiper-navigation-sides-offset, 6px);
+    left: auto;
+  }
+  .cb-market-pro .pro-blog-swiper__dots {
+    bottom: 0.15rem;
+  }
+}
+@media (min-width: 576px) and (max-width: 767.98px) {
+  .cb-market-pro .pro-blog-swiper__slide {
+    width: calc((100% - 14px) / 2);
+  }
 }

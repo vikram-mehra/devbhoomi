@@ -295,9 +295,54 @@
                     });
                 }
 
+                function mountHomeBlogSwiper() {
+                    var el = document.getElementById('proHomeBlogSwiper');
+                    if (!el || el.querySelectorAll('.swiper-slide').length <= 1) return;
+
+                    var mql = window.matchMedia('(max-width: 767.98px)');
+                    var blogSwiper = null;
+
+                    function syncBlogSwiper() {
+                        if (mql.matches) {
+                            if (!blogSwiper) {
+                                blogSwiper = new Swiper(el, {
+                                    slidesPerView: 'auto',
+                                    spaceBetween: 14,
+                                    watchOverflow: true,
+                                    observer: true,
+                                    observeParents: true,
+                                    resizeObserver: true,
+                                    grabCursor: true,
+                                    navigation: {
+                                        nextEl: el.querySelector('.swiper-button-next'),
+                                        prevEl: el.querySelector('.swiper-button-prev'),
+                                    },
+                                    pagination: {
+                                        el: el.querySelector('.swiper-pagination'),
+                                        clickable: true,
+                                    },
+                                });
+                            } else {
+                                blogSwiper.update();
+                            }
+                        } else if (blogSwiper) {
+                            blogSwiper.destroy(true, true);
+                            blogSwiper = null;
+                        }
+                    }
+
+                    syncBlogSwiper();
+                    if (typeof mql.addEventListener === 'function') {
+                        mql.addEventListener('change', syncBlogSwiper);
+                    } else if (typeof mql.addListener === 'function') {
+                        mql.addListener(syncBlogSwiper);
+                    }
+                }
+
                 function onReady() {
                     mountTrendSwiper(document.getElementById('pane-new'));
                     mountTestimonialSwiper();
+                    mountHomeBlogSwiper();
                 }
 
                 if (document.readyState === 'loading') {

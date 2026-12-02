@@ -8,20 +8,27 @@
             </div>
             <a href="{{ route('blog.index') }}" class="pro-blog-viewall">{{ __('View all') }}<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         </div>
-        <div class="row g-3 pro-blog-list">
-            @foreach($blogPosts as $post)
-                <div class="col-6 col-md-3">
-                    <article class="pro-blog-card">
-                        <a href="{{ route('blog.show', $post) }}" class="pro-blog-card__media">
-                            <img src="{{ \App\Support\OptimizedImage::url($post->imageUrl(), 640) }}" class="pro-blog-card__img" alt="{{ $post->title }}" title="{{ $post->title }}" loading="lazy" width="640" height="400" decoding="async">
-                        </a>
-                        <div class="pro-blog-card__body">
-                            <div class="pro-blog-card__date">{{ ($post->published_at ?? $post->created_at)->format('M d, Y') }}</div>
-                            <a href="{{ route('blog.show', $post) }}" class="pro-blog-card__title d-inline-block">{{ $post->title }}</a>
-                        </div>
-                    </article>
-                </div>
-            @endforeach
+        <div class="swiper pro-blog-swiper" id="proHomeBlogSwiper">
+            <div class="swiper-wrapper pro-blog-swiper__wrapper">
+                @foreach($blogPosts as $post)
+                    <div class="swiper-slide pro-blog-swiper__slide">
+                        <article class="pro-blog-card">
+                            <a href="{{ route('blog.show', $post) }}" class="pro-blog-card__media">
+                                <img src="{{ \App\Support\OptimizedImage::url($post->imageUrl(), 640) }}" class="pro-blog-card__img" alt="{{ $post->title }}" title="{{ $post->title }}" loading="lazy" width="640" height="400" decoding="async">
+                            </a>
+                            <div class="pro-blog-card__body">
+                                <div class="pro-blog-card__date">{{ ($post->published_at ?? $post->created_at)->format('M d, Y') }}</div>
+                                <a href="{{ route('blog.show', $post) }}" class="pro-blog-card__title d-inline-block">{{ $post->title }}</a>
+                            </div>
+                        </article>
+                    </div>
+                @endforeach
+            </div>
+            @if($blogPosts->count() > 1)
+                <button type="button" class="swiper-button-prev pro-blog-swiper__nav" aria-label="{{ __('Previous articles') }}"></button>
+                <button type="button" class="swiper-button-next pro-blog-swiper__nav" aria-label="{{ __('Next articles') }}"></button>
+                <div class="swiper-pagination pro-blog-swiper__dots"></div>
+            @endif
         </div>
     </div>
 </section>

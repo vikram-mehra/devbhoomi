@@ -532,6 +532,7 @@ class CheckoutController extends Controller
         $deliveryBreakdown = $shipping->deliveryCalculationForCart($items, $subtotal, $pincode);
         $shippingCharge = $deliveryBreakdown['final_shipping'];
         $discount = 0.0;
+        $couponError = null;
 
         $couponInput = $request->input('coupon_code', session('checkout_coupon_code'));
         if ($couponInput) {
@@ -545,6 +546,7 @@ class CheckoutController extends Controller
                 $discount = $resolved['discount'];
             } catch (ValidationException $e) {
                 $discount = 0.0;
+                $couponError = collect($e->errors())->flatten()->first() ?: $e->getMessage();
             }
         }
 
@@ -560,6 +562,7 @@ class CheckoutController extends Controller
             'tax' => $taxAmount,
             'tax_formatted' => '₹'.number_format($taxAmount, 2),
             'discount' => $discount,
+            'coupon_error' => $couponError,
             'total' => $total,
             'total_formatted' => '₹'.number_format($total, 2),
             'is_free_shipping' => $deliveryBreakdown['is_free_shipping'],

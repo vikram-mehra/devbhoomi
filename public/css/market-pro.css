@@ -2021,6 +2021,7 @@ body.cb-market-pro.is-search-open {
   position: absolute;
   top: 10px;
   left: 10px;
+  right: 52px;
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -2035,6 +2036,8 @@ body.cb-market-pro.is-search-open {
   left: auto;
   display: inline-block;
   margin: 0;
+  max-width: 100%;
+  line-height: 1.25;
   pointer-events: auto;
 }
 .zm-pro-card__badge--new {
@@ -2155,6 +2158,29 @@ body.cb-market-pro.is-search-open {
   .zm-pro-card__wish {
     opacity: 1;
     transform: none;
+  }
+}
+@media (max-width: 575.98px) {
+  .zm-pro-card__badges {
+    top: 6px;
+    left: 6px;
+    right: 42px;
+    gap: 4px;
+  }
+  .cb-market-pro .zm-pro-card__badges .zm-pro-card__badge,
+  .zm-pro-card__badges .zm-pro-card__badge {
+    font-size: 0.54rem;
+    letter-spacing: 0.02em;
+    padding: 0.18rem 0.36rem;
+    line-height: 1.2;
+  }
+  .zm-pro-card__wish {
+    top: 6px;
+    right: 6px;
+  }
+  .zm-pro-card__actions {
+    top: 42px;
+    right: 6px;
   }
 }
 .zm-pro-icon-btn.is-wishlisted,

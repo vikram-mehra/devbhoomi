@@ -16,8 +16,8 @@ class Order extends Model
         'payment_ref', 'subtotal', 'shipping', 'shipping_original', 'shipping_discount_percent', 'shipping_discount_amount',
         'discount', 'total', 'admin_commission',
         'wallet_used', 'coupon_code', 'notes', 'customer_name', 'customer_phone', 'customer_email',
-        'shipping_address_id', 'tax_amount', 'transaction_id', 'razorpay_payment_id', 'courier_name',
-        'tracking_id', 'delivery_date', 'confirmed_at', 'shipped_at', 'delivered_at',
+        'shipping_address_id', 'tax_amount', 'transaction_id', 'razorpay_payment_id',
+        'courier_name', 'tracking_id', 'delivery_date', 'confirmed_at', 'shipped_at', 'dispatched_mail_sent_at', 'delivered_at',
         'customer_confirmation_sent_at', 'admin_notification_sent_at',
         'delhivery_status', 'delhivery_status_type', 'delhivery_location', 'delhivery_origin',
         'delhivery_destination', 'delhivery_expected_delivery', 'delhivery_last_synced_at',
@@ -38,13 +38,10 @@ class Order extends Model
         'delivery_date' => 'date',
         'confirmed_at' => 'datetime',
         'shipped_at' => 'datetime',
+        'dispatched_mail_sent_at' => 'datetime',
         'delivered_at' => 'datetime',
         'customer_confirmation_sent_at' => 'datetime',
         'admin_notification_sent_at' => 'datetime',
-        'abandoned_cart_reminder_claimed_at' => 'datetime',
-        'abandoned_cart_reminder_sent_at' => 'datetime',
-        'abandoned_cart_reminder_2_sent_at' => 'datetime',
-        'abandoned_cart_reminder_3_sent_at' => 'datetime',
         'delhivery_expected_delivery' => 'datetime',
         'delhivery_last_synced_at' => 'datetime',
         'delhivery_last_attempt_at' => 'datetime',
@@ -214,6 +211,21 @@ class Order extends Model
         return $this->hasOne(Shipment::class)->latestOfMany();
     }
 
+    public function paymentLinks(): HasMany
+    {
+        return $this->hasMany(PaymentLink::class)->latest('id');
+    }
+
+    public function latestPaymentLink(): HasOne
+    {
+        return $this->hasOne(PaymentLink::class)->latestOfMany();
+    }
+
+    public function abandonedCartReminder(): HasOne
+    {
+        return $this->hasOne(AbandonedCartReminder::class)->where('type', AbandonedCartReminder::TYPE_ORDER);
+    }
+
     public function shippingAddress(): HasOne
     {
         return $this->hasOne(ShippingAddress::class);
@@ -276,6 +288,35 @@ class Order extends Model
     public function payableAmount(): float
     {
         return max(0, (float) $this->total - (float) $this->wallet_used);
+    }
+
+    public function activePaymentLink(): ?PaymentLink
+    {
+        if ($this->payment_status === 'paid') {
+            return null;
+        }
+
+        if ($this->relationLoaded('paymentLinks')) {
+            return $this->paymentLinks->first(fn (PaymentLink $link) => $link->isActive());
+        }
+
+        if ($this->relationLoaded('latestPaymentLink')) {
+            $latest = $this->latestPaymentLink;
+
+            return ($latest && $latest->isActive()) ? $latest : null;
+        }
+
+        return $this->paymentLinks()->active()->first();
+    }
+
+    public function hasActivePaymentLink(): bool
+    {
+        return $this->activePaymentLink() !== null;
+    }
+
+    public function activePaymentLinkUrl(): ?string
+    {
+        return $this->activePaymentLink()?->effectiveUrl();
     }
 
     public function hasShippingDiscount(): bool

@@ -7,6 +7,11 @@
     <div class="d-flex flex-wrap gap-2 mb-3">
         <a href="{{ route('admin.orders.invoice.print', $order) }}" target="_blank" class="btn btn-outline-secondary">Print Invoice</a>
         <a href="{{ route('admin.orders.label.print', $order) }}" target="_blank" class="btn btn-outline-secondary">Print Shipping Label</a>
+        @if(! in_array($order->payment_status, ['paid', 'refunded'], true) && auth()->user()->canAccessAdminModule('prepayment_orders'))
+            <a href="{{ route('admin.prepayment-orders.edit', $order) }}" class="btn btn-outline-primary">
+                <i class="bi bi-link-45deg me-1"></i>{{ __('Manage Prepayment / Payment Link') }}
+            </a>
+        @endif
     </div>
 
     <div class="row g-3 mb-4">
@@ -107,10 +112,28 @@
                     </div>
                 </form>
                 @if($order->tracking_id)
-                    <form method="post" action="{{ route('admin.orders.tracking.refresh', $order) }}" class="mb-3">
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <form method="post" action="{{ route('admin.orders.tracking.refresh', $order) }}">
+                            @csrf
+                            <button class="btn btn-sm btn-outline-primary">{{ __('Refresh tracking now') }}</button>
+                        </form>
+                        <form method="post" action="{{ route('admin.orders.send-dispatch-mail', $order) }}">
+                            @csrf
+                            <button class="btn btn-sm btn-outline-success">
+                                <i class="bi bi-envelope-check me-1"></i>{{ $order->dispatched_mail_sent_at ? __('Resend Dispatch Email') : __('Send Dispatch Email') }}
+                            </button>
+                        </form>
+                    </div>
+                @elseif($order->status === 'shipped')
+                    <form method="post" action="{{ route('admin.orders.send-dispatch-mail', $order) }}" class="mb-3">
                         @csrf
-                        <button class="btn btn-sm btn-outline-primary">{{ __('Refresh tracking now') }}</button>
+                        <button class="btn btn-sm btn-outline-success">
+                            <i class="bi bi-envelope-check me-1"></i>{{ $order->dispatched_mail_sent_at ? __('Resend Dispatch Email') : __('Send Dispatch Email') }}
+                        </button>
                     </form>
+                @endif
+                @if($order->dispatched_mail_sent_at)
+                    <p class="mb-1 small text-success"><i class="bi bi-check-circle-fill me-1"></i><strong>Dispatch email sent:</strong> {{ $order->dispatched_mail_sent_at->tz('Asia/Kolkata')->format('d M Y, h:i A') }}</p>
                 @endif
                 <p class="mb-1"><strong>Current status:</strong> {{ $order->delhivery_status ?: 'Awaiting scans' }}</p>
                 <p class="mb-1"><strong>Location:</strong> {{ $order->delhivery_location ?: 'N/A' }}</p>

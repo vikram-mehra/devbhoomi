@@ -168,10 +168,15 @@ class DelhiveryTrackingSyncService
             $order->courier_name = 'Delhivery';
         }
 
+        $previousStatus = $order->status;
         $this->syncOrderStatus($order, $statusType, $statusName);
         $order->save();
 
         $this->storeEvents($order, $shipment, $source, $awb);
+
+        if ($order->status === 'shipped' && $previousStatus !== 'shipped') {
+            app(OrderDispatchMailService::class)->sendIfDispatched($order->fresh() ?: $order);
+        }
 
         return true;
     }

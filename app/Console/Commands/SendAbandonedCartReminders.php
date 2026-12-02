@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Jobs\SendAbandonedCartReminderJob;
+use App\Models\AbandonedCartReminder;
 use App\Models\CartItem;
 use App\Models\Order;
 use App\Services\AbandonedCartReminderService;
@@ -33,17 +34,23 @@ class SendAbandonedCartReminders extends Command
         $cutoff = $cutoffs[1];
         $claimExpiresBefore = $scheduledAt->copy()
             ->subMinutes((int) config('abandoned_cart.claim_timeout_minutes', 120));
+
+        // Exclude users who already completed all 3 cart reminder stages
+        $completedCartUserIds = AbandonedCartReminder::query()
+            ->where('type', AbandonedCartReminder::TYPE_CART)
+            ->whereNotNull('stage_1_sent_at')
+            ->whereNotNull('stage_2_sent_at')
+            ->whereNotNull('stage_3_sent_at')
+            ->pluck('user_id');
+
         $userIds = CartItem::query()
             ->whereNotNull('user_id')
             ->where('updated_at', '<=', $cutoff)
-            ->where(function ($query) {
-                $query->whereNull('abandoned_cart_reminder_sent_at')
-                    ->orWhereNull('abandoned_cart_reminder_2_sent_at')
-                    ->orWhereNull('abandoned_cart_reminder_3_sent_at');
-            })
+            ->when($completedCartUserIds->isNotEmpty(), fn ($q) => $q->whereNotIn('user_id', $completedCartUserIds))
             ->distinct()
             ->orderBy('user_id')
             ->pluck('user_id');
+
         $queued = 0;
 
         foreach ($userIds as $userId) {
@@ -77,19 +84,30 @@ class SendAbandonedCartReminders extends Command
             }
         }
 
+        // Exclude unpaid orders that already completed all 3 stages or have an active unexpired claim
+        $ineligibleOrderIds = AbandonedCartReminder::query()
+            ->where('type', AbandonedCartReminder::TYPE_ORDER)
+            ->whereNotNull('order_id')
+            ->where(function ($query) use ($claimExpiresBefore) {
+                $query->where(function ($done) {
+                    $done->whereNotNull('stage_1_sent_at')
+                        ->whereNotNull('stage_2_sent_at')
+                        ->whereNotNull('stage_3_sent_at');
+                })->orWhere(function ($claimed) use ($claimExpiresBefore) {
+                    $claimed->whereNotNull('claim_token')
+                        ->where(function ($c) use ($claimExpiresBefore) {
+                            $c->whereNull('claimed_at')
+                                ->orWhere('claimed_at', '>', $claimExpiresBefore);
+                        });
+                });
+            })
+            ->pluck('order_id');
+
         $orderIds = Order::query()
             ->whereIn('payment_status', ['pending', 'unpaid'])
             ->whereNotIn('status', ['cancelled', 'returned'])
             ->where('created_at', '<=', $cutoff)
-            ->where(function ($query) {
-                $query->whereNull('abandoned_cart_reminder_sent_at')
-                    ->orWhereNull('abandoned_cart_reminder_2_sent_at')
-                    ->orWhereNull('abandoned_cart_reminder_3_sent_at');
-            })
-            ->where(function ($query) use ($claimExpiresBefore) {
-                $query->whereNull('abandoned_cart_reminder_claim')
-                    ->orWhere('abandoned_cart_reminder_claimed_at', '<=', $claimExpiresBefore);
-            })
+            ->when($ineligibleOrderIds->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $ineligibleOrderIds))
             ->whereHas('items')
             ->orderBy('id')
             ->pluck('id');

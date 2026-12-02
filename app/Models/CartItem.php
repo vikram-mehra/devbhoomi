@@ -18,10 +18,6 @@ class CartItem extends Model
         'user_id' => 'integer',
         'product_variant_id' => 'integer',
         'qty' => 'integer',
-        'abandoned_cart_reminder_claimed_at' => 'datetime',
-        'abandoned_cart_reminder_sent_at' => 'datetime',
-        'abandoned_cart_reminder_2_sent_at' => 'datetime',
-        'abandoned_cart_reminder_3_sent_at' => 'datetime',
     ];
     
     public function user(): BelongsTo

@@ -7,6 +7,11 @@
     <div class="d-flex flex-wrap gap-2 mb-3">
         <a href="{{ route('admin.orders.invoice.print', $order) }}" target="_blank" class="btn btn-outline-secondary">Print Invoice</a>
         <a href="{{ route('admin.orders.label.print', $order) }}" target="_blank" class="btn btn-outline-secondary">Print Shipping Label</a>
+        @if($order->hasDelhiveryAwb())
+            <a href="{{ route('admin.orders.label.delhivery', $order) }}" target="_blank" class="btn btn-outline-dark">
+                <i class="bi bi-file-earmark-pdf me-1"></i>{{ __('Shipping Label(Delhivery)') }}
+            </a>
+        @endif
         @if(! in_array($order->payment_status, ['paid', 'refunded'], true) && auth()->user()->canAccessAdminModule('prepayment_orders'))
             <a href="{{ route('admin.prepayment-orders.edit', $order) }}" class="btn btn-outline-primary">
                 <i class="bi bi-link-45deg me-1"></i>{{ __('Manage Prepayment / Payment Link') }}

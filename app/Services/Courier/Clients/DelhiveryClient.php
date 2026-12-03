@@ -148,6 +148,32 @@ class DelhiveryClient
     }
 
     /**
+     * Packing slip metadata JSON (sort_code, destination, return address, mode).
+     *
+     * @return array<string, mixed>
+     */
+    public function packingSlipData(string $waybill): array
+    {
+        $this->assertReady();
+
+        $response = Http::timeout(min(8, (int) ($this->config['timeout'] ?? 8)))
+            ->acceptJson()
+            ->withHeaders([
+                'Authorization' => 'Token '.$this->token(),
+            ])
+            ->get($this->baseUrl().'/api/p/packing_slip', [
+                'wbns' => $waybill,
+                'pdf' => 'false',
+            ]);
+
+        if (! $response->successful()) {
+            return [];
+        }
+
+        return $this->json($response);
+    }
+
+    /**
      * Official pincode filter: GET /c/api/pin-codes/json/
      *
      * @return array<string, mixed>

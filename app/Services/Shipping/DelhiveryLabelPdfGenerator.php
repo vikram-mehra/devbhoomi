@@ -41,8 +41,8 @@ class DelhiveryLabelPdfGenerator
         $right = $left + $width;
         $bottom = $top + $height;
 
-        $splitX = $left + round($width * 0.675, 2); // ~186.3pt left col, ~89.7pt right col
-        $priceColW = round(($right - $splitX) / 2, 2); // ~44.85pt each for Price & Total
+        $splitX = $left + round($width * 0.645, 2); // ~178pt left col, ~98pt right col
+        $priceColW = round(($right - $splitX) / 2, 2); // ~49pt each for Price & Total
         $totalColX = $splitX + $priceColW;
 
         $brandName = $this->clean((string) ($data['brand_name'] ?? 'Devbhoomi Naturals'));
@@ -85,20 +85,17 @@ class DelhiveryLabelPdfGenerator
         $leftColInnerW = ($splitX - $left) - ($padX * 2);
         $rightColInnerW = ($right - $splitX) - ($padX * 2);
 
-        $itemCountRaw = max(1, count($items));
-        $compact = $itemCountRaw >= 3;
-
-        $headerH = $compact ? 46.0 : 54.0;
-        $awbH = $compact ? 58.0 : 66.0;
+        $headerH = 52.0;
+        $awbH = 64.0;
 
         // Ship To lines
-        $shipFont = $compact ? 8.1 : 8.6;
-        $shipLineH = $compact ? 9.7 : 10.6;
+        $shipFont = 8.6;
+        $shipLineH = 10.5;
         $shipLines = [];
         $shipLines[] = ['font' => 'F1', 'size' => $shipFont, 'text' => 'Ship To:'];
         if ($shipToName !== '') {
-            foreach ($this->wrapText(strtoupper($shipToName), 'F2', $compact ? 9.2 : 9.8, $leftColInnerW) as $ln) {
-                $shipLines[] = ['font' => 'F2', 'size' => $compact ? 9.2 : 9.8, 'text' => $ln];
+            foreach ($this->wrapText(strtoupper($shipToName), 'F2', 9.6, $leftColInnerW) as $ln) {
+                $shipLines[] = ['font' => 'F2', 'size' => 9.6, 'text' => $ln];
             }
         }
         if ($shipToSecondary !== '' && strcasecmp($shipToSecondary, $shipToName) !== 0) {
@@ -117,13 +114,13 @@ class DelhiveryLabelPdfGenerator
             }
         }
         if ($pincode !== '') {
-            $shipLines[] = ['font' => 'F2', 'size' => $compact ? 8.3 : 8.8, 'text' => 'PIN:'.$pincode];
+            $shipLines[] = ['font' => 'F2', 'size' => 8.8, 'text' => 'PIN:'.$pincode];
         }
-        $shipToH = max($compact ? 62.0 : 72.0, 8.0 + (count($shipLines) * $shipLineH));
+        $shipToH = max(70.0, 10.0 + (count($shipLines) * $shipLineH));
 
         // Seller lines
-        $sellerFont = $compact ? 8.0 : 8.4;
-        $sellerLineH = $compact ? 9.4 : 10.2;
+        $sellerFont = 8.4;
+        $sellerLineH = 10.1;
         $sellerLines = [];
         foreach ($this->wrapMixed('Seller: ', $sellerName, $sellerFont, $leftColInnerW) as $seg) {
             $sellerLines[] = $seg;
@@ -138,62 +135,55 @@ class DelhiveryLabelPdfGenerator
                 $sellerLines[] = $seg;
             }
         }
-        $sellerH = max($compact ? 42.0 : 46.0, 8.0 + (count($sellerLines) * $sellerLineH));
+        $sellerH = max(46.0, 10.0 + (count($sellerLines) * $sellerLineH));
 
         // Return address lines (at bottom)
-        $retFont = $compact ? 8.0 : 8.4;
-        $retLineH = $compact ? 9.6 : 10.4;
+        $retFont = 8.4;
+        $retLineH = 10.2;
         $retText = 'Return Address: '.($returnAddress !== '' ? $returnAddress : $sellerAddress);
         $retLines = $this->wrapText($retText, 'F1', $retFont, $width - ($padX * 2));
-        $returnH = max($compact ? 28.0 : 32.0, 8.0 + (count($retLines) * $retLineH));
+        $returnH = max(32.0, 10.0 + (count($retLines) * $retLineH));
 
         // Order barcode block height
-        $orderBarH = $compact ? 54.0 : 62.0;
+        $orderBarH = 60.0;
 
-        // Product table heights
-        $prodHeaderH = 16.0;
-        $prodTotalH = $compact ? 22.0 : 24.0;
+        // Product table heights (single combined product row + compact Total row)
+        $prodHeaderH = 17.0;
+        $prodTotalH = 19.0;
         $fixedTotal = $headerH + $awbH + $shipToH + $sellerH + $prodHeaderH + $prodTotalH + $orderBarH + $returnH;
-        $availableItemsH = max(34.0, $height - $fixedTotal);
+        $availableItemsH = max(38.0, $height - $fixedTotal);
 
-        // If extremely long addresses compress item area too much, slightly tighten ShipTo / OrderBar
-        if ($availableItemsH < 36.0) {
-            $deficit = 36.0 - $availableItemsH;
-            $orderBarH = max(50.0, $orderBarH - min($deficit, 12.0));
+        if ($availableItemsH < 42.0) {
+            $deficit = 42.0 - $availableItemsH;
+            $orderBarH = max(50.0, $orderBarH - min($deficit, 10.0));
             $fixedTotal = $headerH + $awbH + $shipToH + $sellerH + $prodHeaderH + $prodTotalH + $orderBarH + $returnH;
-            $availableItemsH = max(32.0, $height - $fixedTotal);
+            $availableItemsH = max(38.0, $height - $fixedTotal);
         }
 
-        // Prepare product rows to fit comfortably within $availableItemsH
-        $prodFont = count($items) > 3 ? 7.6 : 8.5;
-        $prodLineH = count($items) > 3 ? 9.2 : 10.4;
-        $preparedItems = [];
-        $maxLinesPerItem = count($items) > 3 ? 1 : 2;
-        $displayItems = $items;
-        if (count($displayItems) > 5) {
-            $extraCount = count($displayItems) - 4;
-            $displayItems = array_slice($displayItems, 0, 4);
-            $displayItems[] = [
-                'name' => '+ '.$extraCount.' more item(s)',
-                'price' => '',
-                'total' => '',
-            ];
-        }
-        foreach ($displayItems as $it) {
-            $wrapped = $this->wrapText($this->clean((string) ($it['name'] ?? '')), 'F1', $prodFont, $leftColInnerW);
-            if (count($wrapped) > $maxLinesPerItem) {
-                $wrapped = array_slice($wrapped, 0, $maxLinesPerItem);
-                $lastIdx = count($wrapped) - 1;
-                $wrapped[$lastIdx] = rtrim(substr($wrapped[$lastIdx], 0, max(1, strlen($wrapped[$lastIdx]) - 3))).'...';
+        // Combine all product names into a single comma-separated block matching Delhivery layout
+        $combinedNames = [];
+        foreach ($items as $it) {
+            $nm = $this->clean((string) ($it['name'] ?? ''));
+            if ($nm !== '') {
+                $combinedNames[] = $nm;
             }
-            $preparedItems[] = [
-                'lines' => $wrapped ?: ['Item'],
-                'price' => $this->clean((string) ($it['price'] ?? '')),
-                'total' => $this->clean((string) ($it['total'] ?? '')),
-            ];
         }
-        if ($preparedItems === []) {
-            $preparedItems[] = ['lines' => ['Order #'.$orderNumber], 'price' => $totalPriceDisplay, 'total' => $totalGrandDisplay];
+        $productSummaryText = $combinedNames !== [] ? implode(', ', $combinedNames) : 'Order #'.$orderNumber;
+
+        $prodFont = 8.6;
+        $prodLineH = 10.6;
+        $productLines = $this->wrapText($productSummaryText, 'F1', $prodFont, $leftColInnerW);
+        $maxProdLines = max(1, (int) floor(($availableItemsH - 6.0) / $prodLineH));
+        if (count($productLines) > $maxProdLines) {
+            $prodFont = 7.6;
+            $prodLineH = 9.2;
+            $productLines = $this->wrapText($productSummaryText, 'F1', $prodFont, $leftColInnerW);
+            $maxProdLines = max(1, (int) floor(($availableItemsH - 6.0) / $prodLineH));
+            if (count($productLines) > $maxProdLines) {
+                $productLines = array_slice($productLines, 0, $maxProdLines);
+                $lastIdx = count($productLines) - 1;
+                $productLines[$lastIdx] = rtrim(substr($productLines[$lastIdx], 0, max(1, strlen($productLines[$lastIdx]) - 3))).'...';
+            }
         }
 
         $itemsH = $availableItemsH;
@@ -239,14 +229,15 @@ class DelhiveryLabelPdfGenerator
             $curY += $shipLineH;
         }
 
-        // Right cell: Pre-paid / Surface / INR / Amount (centered vertically)
+        // Right cell: Pre-paid / Surface / "INR 723" (centered vertically)
         $rightW = $right - $splitX;
-        $payBlockH = 52.0;
+        $payAmountText = 'INR '.$amountDisplay;
+        $payAmountFont = $this->fitFontSize($payAmountText, 'F2', 10.2, $rightW - 8.0, 7.5);
+        $payBlockH = 42.0;
         $payStartY = $y + (($shipToH - $payBlockH) / 2) + 9.0;
         $this->drawCenteredText($paymentMode, 'F2', 10.2, $splitX, $rightW, $payStartY);
-        $this->drawCenteredText($shippingMode, 'F2', 10.2, $splitX, $rightW, $payStartY + 12.5);
-        $this->drawCenteredText('INR', 'F2', 10.2, $splitX, $rightW, $payStartY + 32.0);
-        $this->drawCenteredText($amountDisplay, 'F2', 10.5, $splitX, $rightW, $payStartY + 44.5);
+        $this->drawCenteredText($shippingMode, 'F2', 10.2, $splitX, $rightW, $payStartY + 13.0);
+        $this->drawCenteredText($payAmountText, 'F2', $payAmountFont, $splitX, $rightW, $payStartY + 34.0);
 
         $y += $shipToH;
         $this->drawLine($left, $y, $right, $y, 1.0);
@@ -285,54 +276,32 @@ class DelhiveryLabelPdfGenerator
         $y += $prodHeaderH;
         $this->drawLine($left, $y, $right, $y, 1.0);
 
-        // Table Items
-        $itemCount = count($preparedItems);
-        $slotH = $itemsH / max(1, $itemCount);
-        $singleLinePrice = $slotH < 22.0;
-        $priceFontSize = $singleLinePrice ? min($prodFont, 7.2) : $prodFont;
-        foreach ($preparedItems as $idx => $it) {
-            $rowTop = $y + ($idx * $slotH);
-            if ($idx > 0) {
-                $this->drawLine($left, $rowTop, $right, $rowTop, 0.5);
-            }
-
-            $textH = count($it['lines']) * $prodLineH;
-            $textY = $rowTop + (($slotH - $textH) / 2) + ($prodFont * 0.85);
-            foreach ($it['lines'] as $ln) {
-                $this->drawText($ln, 'F1', $prodFont, $left + $padX, $textY);
-                $textY += $prodLineH;
-            }
-
-            if ($it['price'] !== '') {
-                $pMidY = $rowTop + ($slotH / 2);
-                if ($singleLinePrice) {
-                    $this->drawCenteredText('INR '.$it['price'], 'F1', $priceFontSize, $splitX, $priceColW, $pMidY + ($priceFontSize * 0.35));
-                } else {
-                    $this->drawCenteredText('INR', 'F1', $prodFont, $splitX, $priceColW, $pMidY - 1.5);
-                    $this->drawCenteredText($it['price'], 'F1', $prodFont, $splitX, $priceColW, $pMidY + $prodLineH - 1.5);
-                }
-            }
-            if ($it['total'] !== '') {
-                $pMidY = $rowTop + ($slotH / 2);
-                if ($singleLinePrice) {
-                    $this->drawCenteredText('INR '.$it['total'], 'F1', $priceFontSize, $totalColX, $right - $totalColX, $pMidY + ($priceFontSize * 0.35));
-                } else {
-                    $this->drawCenteredText('INR', 'F1', $prodFont, $totalColX, $right - $totalColX, $pMidY - 1.5);
-                    $this->drawCenteredText($it['total'], 'F1', $prodFont, $totalColX, $right - $totalColX, $pMidY + $prodLineH - 1.5);
-                }
-            }
+        // Table Items (single combined row matching Delhivery screenshot)
+        $textH = count($productLines) * $prodLineH;
+        $textY = $y + (($itemsH - $textH) / 2) + ($prodFont * 0.85);
+        foreach ($productLines as $ln) {
+            $this->drawText($ln, 'F1', $prodFont, $left + $padX, $textY);
+            $textY += $prodLineH;
         }
+
+        $priceText = 'INR '.$totalPriceDisplay;
+        $grandText = 'INR '.$totalGrandDisplay;
+        $totalColW = $right - $totalColX;
+        $priceCellFont = $this->fitFontSize($priceText, 'F1', 8.6, $priceColW - 4.0, 6.8);
+        $totalCellFont = $this->fitFontSize($grandText, 'F1', 8.6, $totalColW - 4.0, 6.8);
+
+        $itemMidY = $y + ($itemsH / 2);
+        $this->drawCenteredText($priceText, 'F1', $priceCellFont, $splitX, $priceColW, $itemMidY + ($priceCellFont * 0.35));
+        $this->drawCenteredText($grandText, 'F1', $totalCellFont, $totalColX, $totalColW, $itemMidY + ($totalCellFont * 0.35));
 
         $y += $itemsH;
         $this->drawLine($left, $y, $right, $y, 1.0);
 
-        // Table Total Row
+        // Table Total Row (single line: Total | INR 723 | INR 723)
         $totMidY = $y + ($prodTotalH / 2);
         $this->drawText('Total', 'F1', 8.8, $left + $padX, $totMidY + 3.0);
-        $this->drawCenteredText('INR', 'F1', 8.5, $splitX, $priceColW, $totMidY - 1.5);
-        $this->drawCenteredText($totalPriceDisplay, 'F1', 8.5, $splitX, $priceColW, $totMidY + 8.5);
-        $this->drawCenteredText('INR', 'F1', 8.5, $totalColX, $right - $totalColX, $totMidY - 1.5);
-        $this->drawCenteredText($totalGrandDisplay, 'F1', 8.5, $totalColX, $right - $totalColX, $totMidY + 8.5);
+        $this->drawCenteredText($priceText, 'F1', $priceCellFont, $splitX, $priceColW, $totMidY + ($priceCellFont * 0.35));
+        $this->drawCenteredText($grandText, 'F1', $totalCellFont, $totalColX, $totalColW, $totMidY + ($totalCellFont * 0.35));
 
         $y += $prodTotalH;
         $this->drawLine($left, $y, $right, $y, 1.0);
@@ -679,6 +648,16 @@ class DelhiveryLabelPdfGenerator
         }
 
         return $chunks;
+    }
+
+    private function fitFontSize(string $text, string $font, float $preferredSize, float $maxWidth, float $minSize = 6.5): float
+    {
+        $size = $preferredSize;
+        while ($size > $minSize && $this->measureText($text, $font, $size) > $maxWidth) {
+            $size -= 0.4;
+        }
+
+        return max($minSize, $size);
     }
 
     /**

@@ -86,8 +86,7 @@ class DelhiveryShippingLabelService
 
         $orderDate = ($order->created_at ?? now())->tz('Asia/Kolkata')->format('Y-m-d H:i:s');
 
-        $items = [];
-        $itemsPriceSum = 0.0;
+        $itemNames = [];
         $itemsTotalSum = 0.0;
         foreach ($order->items as $item) {
             $qty = max(1, (int) $item->qty);
@@ -95,26 +94,28 @@ class DelhiveryShippingLabelService
             if ($lineTotal <= 0) {
                 $lineTotal = (float) $item->unit_price * $qty;
             }
-            $itemsPriceSum += $lineTotal;
             $itemsTotalSum += $lineTotal;
 
-            $name = trim((string) $item->product_name).' ('.$qty.')';
-
-            $items[] = [
-                'name' => $name,
-                'price' => $this->formatAmount($lineTotal),
-                'total' => $this->formatAmount($lineTotal),
-            ];
+            $name = trim((string) $item->product_name);
+            if ($name !== '') {
+                $itemNames[] = $name.' ('.$qty.')';
+            }
         }
 
         $grandTotal = (float) $order->total;
         $amountDisplay = $this->formatAmount($grandTotal > 0 ? $grandTotal : $itemsTotalSum);
 
-        // If order total differs from raw item sum (shipping/discount), keep total row aligned with order total
-        if (count($items) === 1 && abs($grandTotal - $itemsTotalSum) > 0.01 && $grandTotal > 0) {
-            $items[0]['price'] = $amountDisplay;
-            $items[0]['total'] = $amountDisplay;
-        }
+        $combinedProductName = $itemNames !== []
+            ? implode(', ', $itemNames)
+            : 'Order #'.$order->order_number;
+
+        $items = [
+            [
+                'name' => $combinedProductName,
+                'price' => $amountDisplay,
+                'total' => $amountDisplay,
+            ],
+        ];
 
         return [
             'brand_name' => $brandName,

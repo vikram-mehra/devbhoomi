@@ -158,6 +158,29 @@ class Order extends Model
         return $this->awb() !== null && $name === '' && $partner === '';
     }
 
+    /**
+     * True only when an AWB has been generated/assigned for Delhivery courier.
+     */
+    public function hasDelhiveryAwb(): bool
+    {
+        $awb = $this->awb();
+        if (! $awb) {
+            return false;
+        }
+
+        $latest = $this->relationLoaded('latestShipment')
+            ? $this->latestShipment
+            : $this->latestShipment()->first();
+
+        if ($latest && strtolower((string) $latest->courier_partner) === 'delhivery' && $latest->trackingNumber()) {
+            return true;
+        }
+
+        $courier = strtolower(trim((string) $this->courier_name));
+
+        return str_contains($courier, 'delhivery');
+    }
+
     public function publicCourierTrackUrl(): ?string
     {
         $awb = $this->awb();

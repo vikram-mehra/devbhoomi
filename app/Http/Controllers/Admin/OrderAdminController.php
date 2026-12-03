@@ -78,7 +78,7 @@ class OrderAdminController extends Controller
 
     public function show(Order $order)
     {
-        $order->load(['user', 'items.variant.product', 'shippingAddress', 'activityLogs.user', 'trackingEvents']);
+        $order->load(['user', 'items.variant.product', 'shippingAddress', 'activityLogs.user', 'trackingEvents', 'latestShipment']);
 
         return view('admin.orders.show', compact('order'));
     }
@@ -363,6 +363,27 @@ class OrderAdminController extends Controller
         }
 
         return view('admin.orders.shipping-label', compact('order', 'company', 'totalWeight'));
+    }
+
+    public function delhiveryShippingLabel(Order $order, \App\Services\Shipping\DelhiveryShippingLabelService $labelService)
+    {
+        $order->load(['user', 'items.variant.product', 'shippingAddress', 'address', 'latestShipment']);
+
+        if (! $order->hasDelhiveryAwb()) {
+            return redirect()
+                ->route('admin.orders.show', $order)
+                ->with('error', __('Delhivery shipping label is available only after a Delhivery AWB is generated.'));
+        }
+
+        $pdfBinary = $labelService->generatePdf($order);
+        $filename = 'delhivery-shipping-label-'.$order->order_number.'.pdf';
+
+        return response($pdfBinary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Content-Length' => (string) strlen($pdfBinary),
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
     }
 
     public function sendDispatchMail(Order $order, OrderDispatchMailService $dispatchMail)

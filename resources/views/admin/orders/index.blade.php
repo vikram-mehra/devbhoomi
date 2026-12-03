@@ -168,7 +168,9 @@
                         @endphp
                         <tr>
                             <td><input class="order-checkbox" type="checkbox" name="order_ids[]" value="{{ $o->id }}"></td>
-                            <td class="fw-semibold text-nowrap">{{ $o->order_number }}</td>
+                            <td class="fw-semibold text-nowrap">
+                                <a href="{{ route('admin.orders.show', $o) }}" class="fw-semibold text-decoration-none">{{ $o->order_number }}</a>
+                            </td>
                             <td>{{ $o->customer_name ?: ($o->user->name ?? 'N/A') }}</td>
                             <td class="small" style="min-width: 11rem;">
                                 {{ $o->shippingAddress?->fullAddress() ?: implode(', ', $o->shippingAddressLines()) }}

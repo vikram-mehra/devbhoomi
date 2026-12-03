@@ -69,15 +69,14 @@ class DelhiveryShippingLabelService
         ));
 
         $isCod = strtolower((string) $order->payment_method) === 'cod';
-        $paymentMode = trim((string) data_get($slip, 'pt', '')) ?: ($isCod ? 'COD' : 'Pre-paid');
-        $shippingMode = trim((string) data_get($slip, 'mot', '')) ?: 'Surface';
+        $paymentMode = $this->normalizePaymentMode((string) data_get($slip, 'pt', ''), $isCod);
+        $shippingMode = $this->normalizeShippingMode((string) data_get($slip, 'mot', ''));
 
         $brandName = trim((string) Setting::getValue('company_name', 'Devbhoomi Naturals')) ?: 'Devbhoomi Naturals';
         $sellerName = trim((string) data_get($slip, 'snm', '')) ?: $brandName;
         $sellerAddress = trim((string) data_get($slip, 'sadd', ''))
             ?: trim((string) Setting::getValue('company_address', ''));
-        $sellerGst = trim((string) data_get($slip, 'st', ''))
-            ?: trim((string) Setting::getValue('company_gst', ''));
+        $sellerGst = $this->resolveSellerGst($slip);
 
         $returnAddress = $sellerAddress;
 
@@ -179,6 +178,50 @@ class DelhiveryShippingLabelService
         }
 
         return [];
+    }
+
+    private function normalizeShippingMode(string $raw): string
+    {
+        $key = strtoupper(trim($raw));
+
+        return match ($key) {
+            'S', 'SURFACE' => 'Surface',
+            'E', 'EXPRESS' => 'Express',
+            'A', 'AIR' => 'Air',
+            default => strlen($key) > 1 ? ucfirst(strtolower($key)) : 'Surface',
+        };
+    }
+
+    private function normalizePaymentMode(string $raw, bool $isCod): string
+    {
+        $key = strtolower(trim($raw));
+        if ($key === 'cod' || str_contains($key, 'cash')) {
+            return 'COD';
+        }
+        if ($key === 'pre-paid' || $key === 'prepaid') {
+            return 'Pre-paid';
+        }
+
+        return $isCod ? 'COD' : 'Pre-paid';
+    }
+
+    /**
+     * Resolve seller GSTIN cleanly (never reading Delhivery's `st` consignee state field).
+     *
+     * @param  array<string, mixed>  $slip
+     */
+    private function resolveSellerGst(array $slip): string
+    {
+        $gstRegex = '/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/';
+
+        foreach (['seller_gst_tin', 'gstin', 'gst'] as $field) {
+            $candidate = strtoupper(preg_replace('/\s+/', '', (string) data_get($slip, $field, '')) ?? '');
+            if ($candidate !== '' && preg_match($gstRegex, $candidate)) {
+                return $candidate;
+            }
+        }
+
+        return trim((string) Setting::getValue('company_gst', ''));
     }
 
     private function formatAmount(float $amount): string

@@ -73,9 +73,13 @@ class DelhiveryShippingLabelService
         $shippingMode = $this->normalizeShippingMode((string) data_get($slip, 'mot', ''));
 
         $brandName = trim((string) Setting::getValue('company_name', 'Devbhoomi Naturals')) ?: 'Devbhoomi Naturals';
-        $sellerName = trim((string) data_get($slip, 'snm', '')) ?: $brandName;
-        $sellerAddress = trim((string) data_get($slip, 'sadd', ''))
-            ?: trim((string) Setting::getValue('company_address', ''));
+        $sellerName = $brandName ?: trim((string) data_get($slip, 'snm', ''));
+        $sellerAddress = trim((string) Setting::getValue('company_address', ''))
+            ?: trim((string) data_get($slip, 'sadd', ''));
+        $pickupPin = preg_replace('/\D+/', '', (string) config('couriers.pickup.pincode', '')) ?? '';
+        if ($sellerAddress !== '' && strlen($pickupPin) === 6 && ! preg_match('/\b\d{6}\b/', $sellerAddress)) {
+            $sellerAddress .= ' '.$pickupPin;
+        }
         $sellerGst = $this->resolveSellerGst($slip);
 
         $returnAddress = $sellerAddress;
@@ -212,6 +216,11 @@ class DelhiveryShippingLabelService
      */
     private function resolveSellerGst(array $slip): string
     {
+        $configured = trim((string) Setting::getValue('company_gst', ''));
+        if ($configured !== '') {
+            return $configured;
+        }
+
         $gstRegex = '/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/';
 
         foreach (['seller_gst_tin', 'gstin', 'gst'] as $field) {
@@ -221,7 +230,7 @@ class DelhiveryShippingLabelService
             }
         }
 
-        return trim((string) Setting::getValue('company_gst', ''));
+        return '';
     }
 
     private function formatAmount(float $amount): string

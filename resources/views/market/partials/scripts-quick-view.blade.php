@@ -195,7 +195,7 @@
                     var compNum = (c !== null && c !== undefined && c !== '') ? Number(c) : null;
 
                     var nowSpan = document.createElement('span');
-                    nowSpan.className = 'zm-pro-card__price-now text-dark fw-bold';
+                    nowSpan.className = 'zm-pro-card__price-now fw-bold zm-sale-price-badge';
                     nowSpan.textContent = '₹' + Math.round(priceNum).toLocaleString('en-IN');
                     el.appendChild(nowSpan);
 

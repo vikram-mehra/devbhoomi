@@ -17,12 +17,17 @@
         <nav class="pro-mnav" aria-label="{{ __('Mobile') }}">
             @include('market.partials.header-menu-mobile')
 
-            <div class="pro-mnav-divider" role="presentation"></div>
-            <a class="pro-mnav-rowlink" href="{{ route('shop.search') }}">{{ __('Search') }}</a>
-            <a class="pro-mnav-rowlink"
-                href="{{ route('shop.search', ['sort' => 'newest']) }}">{{ __('New arrivals') }}</a>
+            @php
+                $hasBlogInMobileMenu = ($layoutHeaderMenu ?? collect())->contains(function ($m) {
+                    $slug = strtolower(trim((string) ($m->slug ?? '')));
+                    $url = strtolower(trim((string) ($m->url ?? '')));
+                    return $slug === 'blog' || str_ends_with($url, '/blog') || $m->route_name === 'blog.index';
+                });
+            @endphp
+            @unless($hasBlogInMobileMenu)
+                <a class="pro-mnav-rowlink" href="{{ route('blog.index') }}">{{ __('Blog') }}</a>
+            @endunless
 
-            <div class="pro-mnav-divider pro-mnav-divider--loose" role="presentation"></div>
             <span class="pro-mnav-section-label">{{ __('Account') }}</span>
 
             @guest

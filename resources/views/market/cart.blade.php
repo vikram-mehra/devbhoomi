@@ -212,8 +212,16 @@ input.js-cart-qty-input {
                                         </div>
                                     </form>
                                     
-                                    <div class="d-flex align-items-baseline gap-2">
-                                        <span class="fw-bold text-dark fs-5 js-item-total">₹{{ number_format($unit * $item->qty, 0) }}</span>
+                                    @php
+                                        $cartCompareUnit = ($p->flashSale && $v && (float) $v->unitPrice() > $unit)
+                                            ? (float) $v->unitPrice()
+                                            : null;
+                                    @endphp
+                                    <div class="d-flex align-items-baseline gap-2 flex-wrap">
+                                        @if($cartCompareUnit)
+                                            <del class="text-muted small js-cart-item-compare" data-compare-unit="{{ $cartCompareUnit }}">₹{{ number_format($cartCompareUnit * $item->qty, 0) }}</del>
+                                        @endif
+                                        <span class="fw-bold text-dark fs-5 js-item-total zm-sale-price-badge">₹{{ number_format($unit * $item->qty, 0) }}</span>
                                         <span class="small text-muted js-item-unit" data-unit-price="{{ $unit }}">({{ __('₹') }}{{ number_format($unit, 0) }} {{ __('each') }})</span>
                                     </div>
                                 </div>

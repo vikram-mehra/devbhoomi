@@ -268,9 +268,10 @@
                         </div>
                     @endif
 
+                    @php $cardIsSale = (bool) ($compare && $compare > $price); @endphp
                     <div class="zm-pro-card__price {{ $listing ? 'zm-pro-card__price--listing' : '' }}">
-                        <span class="zm-pro-card__price-now js-card-price-now">₹{{ number_format($price, 0) }}</span>
-                        <del class="js-card-price-compare" @if(!($compare && $compare > $price)) hidden @endif>@if($compare && $compare > $price)₹{{ number_format((float) $compare, 0) }}@endif</del>
+                        <span class="zm-pro-card__price-now js-card-price-now zm-sale-price-badge">₹{{ number_format($price, 0) }}</span>
+                        <del class="js-card-price-compare" @if(!$cardIsSale) hidden @endif>@if($cardIsSale)₹{{ number_format((float) $compare, 0) }}@endif</del>
                         <span class="zm-pro-card__off js-card-price-off" @if(!$pctOff) hidden @endif>@if($pctOff){{ $pctOff }}% {{ __('Off') }}@endif</span>
                     </div>
                     {{-- @if($listing && $hasFlash && $pctOff)
@@ -301,9 +302,10 @@
                         {{ __('Out of stock') }}
                     </span>
                 </div>
+                @php $cardFallbackIsSale = (bool) ($compare && $compare > $price); @endphp
                 <div class="zm-pro-card__price {{ $listing ? 'zm-pro-card__price--listing' : '' }}">
-                    <span class="zm-pro-card__price-now js-card-price-now">₹{{ number_format($price, 0) }}</span>
-                    <del class="js-card-price-compare" @if(!($compare && $compare > $price)) hidden
+                    <span class="zm-pro-card__price-now js-card-price-now zm-sale-price-badge">₹{{ number_format($price, 0) }}</span>
+                    <del class="js-card-price-compare" @if(!$cardFallbackIsSale) hidden
                     @endif>₹{{ number_format((float) ($compare ?? 0), 0) }}</del>
                     <span class="zm-pro-card__off js-card-price-off" @if(!$pctOff) hidden @endif>{{ $pctOff ?: 0 }}%
                         {{ __('Off') }}</span>

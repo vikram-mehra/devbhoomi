@@ -217,12 +217,13 @@
                                 '</div>' +
                                 '</div>';
                         } else if (isSticky) {
-                            html = '<div class="js-qty-pill-selector d-flex gap-2 align-items-center" data-variant-id="' + variantId + '" data-item-id="' + item.id + '" data-stock="' + stock + '" data-max="' + maxAllowed + '">' +
+                            html = '<div class="js-qty-pill-selector d-flex gap-2 align-items-center w-100" data-variant-id="' + variantId + '" data-item-id="' + item.id + '" data-stock="' + stock + '" data-max="' + maxAllowed + '">' +
                                 '<div class="d-inline-flex align-items-center bg-light border rounded-pill px-2" style="height: 38px; min-width: 100px;">' +
-                                '<button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.1rem; width: 30px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>' +
+                                '<button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>' +
                                 '<span class="fw-bold px-2 js-selector-qty-val" style="font-size: 0.95rem; min-width: 20px; text-align: center;">' + item.qty + '</span>' +
-                                '<button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus"' + plusDisabled + ' title="' + plusTitle + '" style="font-size: 1.1rem; width: 30px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-plus"></i></button>' +
+                                '<button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus"' + plusDisabled + ' title="' + plusTitle + '" style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-plus"></i></button>' +
                                 '</div>' +
+                                '<button type="button" class="btn btn-outline-primary rounded-pill pro-pdp-sticky-buy js-pdp-direct-buynow flex-grow-1">Buy now</button>' +
                                 '</div>';
                         } else {
                             html = '<div class="js-qty-pill-selector d-flex gap-2 w-100" data-variant-id="' + variantId + '" data-item-id="' + item.id + '" data-stock="' + stock + '" data-max="' + maxAllowed + '">' +
@@ -305,6 +306,11 @@
                                 var unitPriceMain = parseFloat(mainCard.querySelector('.js-item-unit').getAttribute('data-unit-price')) || 0;
                                 var mainItemTotalEl = mainCard.querySelector('.js-item-total');
                                 if (mainItemTotalEl) mainItemTotalEl.textContent = '₹' + Math.round(unitPriceMain * qty).toLocaleString('en-IN');
+                                var mainCompareEl = mainCard.querySelector('.js-cart-item-compare');
+                                if (mainCompareEl) {
+                                    var cmpUnitMain = parseFloat(mainCompareEl.getAttribute('data-compare-unit')) || 0;
+                                    if (cmpUnitMain > 0) mainCompareEl.textContent = '₹' + Math.round(cmpUnitMain * qty).toLocaleString('en-IN');
+                                }
                                 var subtotalEl = document.getElementById('cartSubtotal');
                                 var shippingEl = document.getElementById('cartShipping');
                                 var totalEl = document.getElementById('cartTotal');
@@ -597,6 +603,7 @@
                     var offEl = card.querySelector('.js-card-price-off');
                     if (nowEl && optPrice !== null && optPrice !== '') {
                         nowEl.textContent = '₹' + Math.round(Number(optPrice)).toLocaleString('en-IN');
+                        nowEl.classList.add('zm-sale-price-badge');
                     }
                     if (cmpEl) {
                         if (optCompare) {

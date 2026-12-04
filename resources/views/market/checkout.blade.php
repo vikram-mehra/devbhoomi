@@ -111,7 +111,7 @@
 @endphp
 <div class="pro-checkout">
 
-    <form method="post" action="{{ route('checkout.store') }}" class="pro-checkout__form" id="checkoutMainForm">
+    <form method="post" action="{{ route('checkout.store') }}" class="pro-checkout__form" id="checkoutMainForm" novalidate>
         @csrf
         <div class="row g-4 align-items-start">
             <div class="col-lg-7">
@@ -167,15 +167,17 @@
                         <div class="row g-3">
                             @guest
                                 <div class="col-12 mb-1 pb-3 border-bottom border-light-subtle">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                                         <label class="pro-checkout-field-label mb-0" for="checkoutEmailInput">{{ __('Email address') }} <span class="text-danger">*</span></label>
-                                        <span class="small text-muted">{{ __('Already have an account?') }} <a href="{{ route('login') }}" class="text-primary text-decoration-none fw-semibold">{{ __('Log in') }}</a></span>
+                                        <span class="pro-checkout-login-prompt">
+                                            <span class="small text-muted">{{ __('Already have an account?') }}</span>
+                                            <a href="{{ route('login') }}" class="pro-checkout-login-btn">
+                                                <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>{{ __('Log in') }}
+                                            </a>
+                                        </span>
                                     </div>
                                     <input type="email" class="pro-checkout-input w-100 js-checkout-email-field" name="email" id="checkoutEmailInput" required placeholder="{{ __('Email address for order confirmation & tracking') }}" value="{{ old('email') }}">
-                                    <div class="js-email-validation-error text-danger small mt-1" style="display:none;"></div>
-                                    <div class="form-text small text-muted mt-1 d-flex flex-wrap align-items-center gap-1">
-                                        <span>{{ __('We will send your order confirmation and tracking details to this email.') }}</span>
-                                    </div>
+                                    <div class="js-email-validation-error text-danger small mt-1" @if(!$errors->has('email')) style="display:none;" @endif>@error('email'){{ $message }}@enderror</div>
                                 </div>
                             @else
                                 <input type="hidden" name="email" id="checkoutEmailInput" value="{{ auth()->user()->email }}">
@@ -348,7 +350,7 @@
                                             @if($compareUnit)
                                                 <span class="text-muted text-decoration-line-through pro-checkout-line__compare js-checkout-line-compare" data-compare-unit="{{ $compareUnit }}">₹{{ number_format($compareUnit * $item->qty, 2) }}</span>
                                             @endif
-                                            <span class="pro-checkout-line__price js-checkout-line-price">₹{{ number_format($line, 2) }}</span>
+                                            <span class="pro-checkout-line__price js-checkout-line-price zm-sale-price-badge">₹{{ number_format($line, 2) }}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -903,7 +905,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (msg) {
                 el.style.display = 'block';
                 el.textContent = msg;
-                el.className = isError ? 'text-danger small mt-1' : 'text-success small mt-1';
+                el.classList.remove('text-danger', 'text-success', 'text-muted');
+                el.classList.add(isError ? 'text-danger' : 'text-success', 'small', 'mt-1');
             } else {
                 el.style.display = 'none';
                 el.textContent = '';
@@ -1050,7 +1053,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!emailInput || emailInput.type === 'hidden') return true;
             var val = emailInput.value.trim();
             if (val.length === 0) {
-                if (showMsg) setFieldMsg(emailErr, 'Please enter your email address for order confirmation.', true);
+                if (showMsg) setFieldMsg(emailErr, @json(__('Please enter your email address. We will send your order confirmation and tracking details to this email.')), true);
                 return false;
             }
             var emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;

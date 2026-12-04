@@ -132,6 +132,7 @@
     @include('market.partials.breadcrumbs', [
         'title' => $product->name,
         'items' => $crumbs,
+        'heroClass' => 'pro-page-hero--pdp',
     ])
 @endpush
 
@@ -240,21 +241,79 @@
                 $isWishlisted = auth()->check() && in_array((int) $product->id, $wishlistIds, true);
                 $wishIcon = $isWishlisted ? 'bi-heart-fill' : 'bi-heart';
                 $wishTitle = $isWishlisted ? __('Remove from wishlist') : __('Wishlist');
+                $shareUrl = route('product.show', $product);
+                $shareTitle = $product->name;
+                $shareText = __('Check out :name on :site', ['name' => $product->name, 'site' => config('app.name')]);
+                $waShareUrl = 'https://api.whatsapp.com/send?text='.rawurlencode($shareText.' '.$shareUrl);
+                $fbShareUrl = 'https://www.facebook.com/sharer/sharer.php?u='.rawurlencode($shareUrl);
+                $xShareUrl = 'https://twitter.com/intent/tweet?url='.rawurlencode($shareUrl).'&text='.rawurlencode($shareText);
+                $tgShareUrl = 'https://t.me/share/url?url='.rawurlencode($shareUrl).'&text='.rawurlencode($shareText);
+                $mailShareUrl = 'mailto:?subject='.rawurlencode($shareTitle).'&body='.rawurlencode($shareText."\n\n".$shareUrl);
             @endphp
             <div class="pro-pdp-title-row">
                 <p class="h3 fw-bold mb-0 pro-pdp-title">{{ $product->name }}</p>
-                @auth
-                    <form action="{{ route('wishlist.store') }}" method="post" class="js-ajax-wishlist pro-pdp-wish-form">@csrf
-                        <input type="hidden" name="product_id" value="{{ $product->id }}">
-                        <button class="pro-pdp-wish-btn {{ $isWishlisted ? 'is-wishlisted' : '' }}" type="submit" title="{{ $wishTitle }}" aria-label="{{ $wishTitle }}" aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}">
-                            <i class="bi {{ $wishIcon }}" aria-hidden="true"></i>
+                <div class="pro-pdp-title-actions">
+                    <div class="dropdown pro-pdp-share-wrap">
+                        <button class="pro-pdp-wish-btn pro-pdp-share-btn" type="button" id="pdpShareBtn"
+                            data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false"
+                            title="{{ __('Share product') }}" aria-label="{{ __('Share product') }}"
+                            data-share-url="{{ $shareUrl }}"
+                            data-share-title="{{ $shareTitle }}"
+                            data-share-text="{{ $shareText }}">
+                            <i class="bi bi-share" aria-hidden="true"></i>
                         </button>
-                    </form>
-                @else
-                    <a href="{{ route('login') }}" class="pro-pdp-wish-btn" title="{{ __('Wishlist') }}" aria-label="{{ __('Wishlist') }}">
-                        <i class="bi bi-heart" aria-hidden="true"></i>
-                    </a>
-                @endauth
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 pro-pdp-share-menu" aria-labelledby="pdpShareBtn">
+                            <li>
+                                <a class="dropdown-item pro-pdp-share-menu__item" href="{{ $waShareUrl }}" target="_blank" rel="noopener noreferrer">
+                                    <i class="bi bi-whatsapp text-success" aria-hidden="true"></i>{{ __('WhatsApp') }}
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item pro-pdp-share-menu__item" href="{{ $fbShareUrl }}" target="_blank" rel="noopener noreferrer">
+                                    <i class="bi bi-facebook text-primary" aria-hidden="true"></i>{{ __('Facebook') }}
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item pro-pdp-share-menu__item" href="{{ $xShareUrl }}" target="_blank" rel="noopener noreferrer">
+                                    <i class="bi bi-twitter-x text-dark" aria-hidden="true"></i>{{ __('X (Twitter)') }}
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item pro-pdp-share-menu__item" href="{{ $tgShareUrl }}" target="_blank" rel="noopener noreferrer">
+                                    <i class="bi bi-telegram text-info" aria-hidden="true"></i>{{ __('Telegram') }}
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item pro-pdp-share-menu__item" href="{{ $mailShareUrl }}">
+                                    <i class="bi bi-envelope text-secondary" aria-hidden="true"></i>{{ __('Email') }}
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li>
+                                <button type="button" class="dropdown-item pro-pdp-share-menu__item js-pdp-copy-link">
+                                    <i class="bi bi-link-45deg text-dark" aria-hidden="true"></i><span class="js-pdp-copy-label">{{ __('Copy link') }}</span>
+                                </button>
+                            </li>
+                            <li class="d-none js-pdp-native-share-row">
+                                <button type="button" class="dropdown-item pro-pdp-share-menu__item js-pdp-native-share">
+                                    <i class="bi bi-box-arrow-up text-primary" aria-hidden="true"></i>{{ __('More apps...') }}
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                    @auth
+                        <form action="{{ route('wishlist.store') }}" method="post" class="js-ajax-wishlist pro-pdp-wish-form">@csrf
+                            <input type="hidden" name="product_id" value="{{ $product->id }}">
+                            <button class="pro-pdp-wish-btn {{ $isWishlisted ? 'is-wishlisted' : '' }}" type="submit" title="{{ $wishTitle }}" aria-label="{{ $wishTitle }}" aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}">
+                                <i class="bi {{ $wishIcon }}" aria-hidden="true"></i>
+                            </button>
+                        </form>
+                    @else
+                        <a href="{{ route('login') }}" class="pro-pdp-wish-btn" title="{{ __('Wishlist') }}" aria-label="{{ __('Wishlist') }}">
+                            <i class="bi bi-heart" aria-hidden="true"></i>
+                        </a>
+                    @endauth
+                </div>
             </div>
             <div class="pro-pdp-rating-line">
                 <i class="bi bi-star-fill text-warning" aria-hidden="true"></i>
@@ -283,20 +342,23 @@
                 $isLowStock = $defBuyable && $defStock > 0 && $defStock <= 5;
                 $isOut = ! $defBuyable;
             @endphp
-            <div class="mb-3 d-flex flex-wrap align-items-baseline gap-2">
-                <span class="zm-price fs-4" id="pdpPriceNow">{!! '&#8377;' !!}{{ number_format($fp, 0) }}</span>
-                <del class="zm-price-was fs-6 @if(!$initialCompare) d-none @endif" id="pdpPriceWas">@if($initialCompare){!! '&#8377;' !!}{{ number_format($initialCompare, 0) }}@endif</del>
+            @php
+                $pdpIsSale = (bool) ($initialCompare && $initialCompare > $fp);
+            @endphp
+            <div class="mb-3 d-flex flex-wrap align-items-baseline gap-2 pro-pdp-price-wrap">
+                <span class="zm-price fs-4 zm-sale-price-badge" id="pdpPriceNow">{!! '&#8377;' !!}{{ number_format($fp, 0) }}</span>
+                <del class="zm-price-was fs-6 @if(!$pdpIsSale) d-none @endif" id="pdpPriceWas">@if($pdpIsSale){!! '&#8377;' !!}{{ number_format($initialCompare, 0) }}@endif</del>
                 <span class="zm-pro-card__off fs-6 fw-bold text-success @if(!$totalDiscountPct) d-none @endif" id="pdpPriceOff">@if($totalDiscountPct){{ $totalDiscountPct }}% {{ __('Off') }}@endif</span>
             </div>
 
             @if($product->flashSale)
-                <div class="p-2.5 px-3 rounded-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #fef2f2; border: 1px solid #fecaca;">
+                <div class="pro-pdp-flash-banner p-2.5 px-3 rounded-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #fef2f2; border: 1px solid #fecaca;">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="rounded-circle d-flex align-items-center justify-content-center text-white flex-shrink-0" style="width: 32px; height: 32px; background: #dc2626; font-size: 0.9rem;">
+                        <span class="pro-pdp-flash-banner__icon rounded-circle d-flex align-items-center justify-content-center text-white flex-shrink-0" style="width: 32px; height: 32px; background: #dc2626; font-size: 0.9rem;">
                             <i class="bi bi-lightning-fill"></i>
                         </span>
                         <div>
-                            <div class="fw-bold text-danger" style="font-size: 0.95rem;">
+                            <div class="fw-bold text-danger pro-pdp-flash-banner__title" style="font-size: 0.95rem;">
                                 @php
                                     $fsPct = (float) ($product->flashSale->discount_percent ?? 0);
                                 @endphp
@@ -308,13 +370,13 @@
                                     {{ __('Special Flash Sale') }}
                                 @endif
                             </div>
-                            <div class="text-muted small">
+                            <div class="text-muted small pro-pdp-flash-banner__sub">
                                 {{ __('Limited time offer. Discount applied on all variants.') }}
                             </div>
                         </div>
                     </div>
                     @if($product->flashSale->ends_at)
-                        <div class="text-danger small fw-semibold d-inline-flex align-items-center gap-1">
+                        <div class="text-danger small fw-semibold d-inline-flex align-items-center gap-1 pro-pdp-flash-banner__timer">
                             <i class="bi bi-clock-history"></i>
                             <span>{{ __('Ends in :time', ['time' => $product->flashSale->ends_at->diffForHumans(null, true)]) }}</span>
                         </div>
@@ -651,19 +713,19 @@
         </div>
     @endif
 
-    <div class="pro-sticky-buy d-lg-none">
-        <div class="min-w-0 flex-grow-1">
-            <div class="small text-truncate fw-semibold">{{ $product->name }}</div>
-            <div class="fw-bold text-primary" id="stickyPriceLabel">{!! '&#8377;' !!}{{ number_format($fp, 0) }}</div>
-        </div>
-        <div class="js-cart-add-container d-flex align-items-center ms-auto" data-variant-id="{{ $defaultVariant?->id }}" data-sticky="1" id="stickyAddFormContainer" data-buyable="{{ ($defaultVariant && $defaultVariant->isBuyable()) ? '1' : '0' }}">
+    <div class="pro-sticky-buy d-lg-none" id="proStickyBuyBar" aria-hidden="true">
+        <div class="js-cart-add-container d-flex align-items-center w-100" data-variant-id="{{ $defaultVariant?->id }}" data-sticky="1" id="stickyAddFormContainer" data-buyable="{{ ($defaultVariant && $defaultVariant->isBuyable()) ? '1' : '0' }}">
             @php
                 $stickyCartItem = $defaultVariant ? ($layoutCartItems ?? collect())->firstWhere('product_variant_id', $defaultVariant->id) : null;
             @endphp
-            <form action="{{ route('cart.add') }}" method="post" class="d-flex align-items-center gap-2 js-ajax-add-to-cart @if($stickyCartItem || !$defaultVariant || !$defaultVariant->isBuyable()) d-none @endif" id="stickyAddForm">
+            <form action="{{ route('cart.add') }}" method="post" class="pro-sticky-buy__form js-ajax-add-to-cart @if($stickyCartItem || !$defaultVariant || !$defaultVariant->isBuyable()) d-none @endif" id="stickyAddForm">
                 @csrf
                 <input type="hidden" name="product_variant_id" value="{{ $defaultVariant?->id }}" id="stickyVariantId">
-                <input type="hidden" name="qty" value="1" id="stickyQtyHidden">
+                <div class="pro-sticky-qty" aria-label="{{ __('Quantity') }}">
+                    <button type="button" class="pro-sticky-qty__btn js-sticky-qty-dec" aria-label="{{ __('Decrease quantity') }}"><i class="bi bi-dash"></i></button>
+                    <input type="number" name="qty" id="stickyQtyInput" value="1" min="1" max="{{ ($defaultVariant && $defaultVariant->isBuyable()) ? min(10, max(1, (int) $defaultVariant->stock_qty)) : 1 }}" class="pro-sticky-qty__input" aria-label="{{ __('Qty') }}" readonly>
+                    <button type="button" class="pro-sticky-qty__btn js-sticky-qty-inc" aria-label="{{ __('Increase quantity') }}"><i class="bi bi-plus"></i></button>
+                </div>
                 <button type="submit" class="btn btn-primary rounded-pill pro-pdp-sticky-add" id="stickyAddBtn">{{ __('Add to cart') }}</button>
                 <button type="submit" name="buy_now" value="1" class="btn btn-outline-primary rounded-pill pro-pdp-sticky-buy" id="stickyBuyBtn">{{ __('Buy now') }}</button>
             </form>
@@ -673,15 +735,16 @@
                     $pdpMax = min(10, $pdpStock);
                     $pdpStickyMaxed = $stickyCartItem->qty >= $pdpMax;
                 @endphp
-                <div class="js-qty-pill-selector d-flex gap-2 align-items-center" data-variant-id="{{ $defaultVariant->id }}" data-item-id="{{ $stickyCartItem->id }}" data-stock="{{ $pdpStock }}" data-max="{{ $pdpMax }}">
+                <div class="js-qty-pill-selector d-flex gap-2 align-items-center w-100" data-variant-id="{{ $defaultVariant->id }}" data-item-id="{{ $stickyCartItem->id }}" data-stock="{{ $pdpStock }}" data-max="{{ $pdpMax }}">
                     <div class="d-inline-flex align-items-center bg-light border rounded-pill px-2" style="height: 38px; min-width: 100px;">
-                        <button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.1rem; width: 30px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>
+                        <button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>
                         <span class="fw-bold px-2 js-selector-qty-val" style="font-size: 0.95rem; min-width: 20px; text-align: center;">{{ $stickyCartItem->qty }}</span>
                         <button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus" 
                             @if($pdpStickyMaxed) disabled style="opacity: 0.35; cursor: not-allowed;" @endif
                             title="{{ __('Increase quantity') }}"
-                            style="font-size: 1.1rem; width: 30px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-plus"></i></button>
+                            style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-plus"></i></button>
                     </div>
+                    <button type="button" class="btn btn-outline-primary rounded-pill pro-pdp-sticky-buy js-pdp-direct-buynow flex-grow-1">{{ __('Buy now') }}</button>
                 </div>
             @endif
         </div>
@@ -718,7 +781,7 @@
         var defaultWeight = @json($product->formattedWeightKg());
         var pdpStockMsg = document.getElementById('pdpStockMsg');
         var pdpQty = document.getElementById('pdpQtyInput');
-        var stickyQtyHidden = document.getElementById('stickyQtyHidden');
+        var stickyQtyInput = document.getElementById('stickyQtyInput');
         var colorGroup = document.getElementById('pdpColorGroup');
         var sizeGroup = document.getElementById('pdpSizeGroup');
 
@@ -803,9 +866,16 @@
         function updatePriceUi(v) {
             if (!v) return;
             var eff = Number(v.effectivePrice);
-            if (pdpPriceNow) pdpPriceNow.textContent = '\u20B9' + Math.round(eff).toLocaleString('en-IN');
-            if (stickyPrice) stickyPrice.textContent = '\u20B9' + Math.round(eff).toLocaleString('en-IN');
             var comp = v.comparePrice != null ? Number(v.comparePrice) : null;
+            var isSale = !!(comp != null && comp > eff);
+            if (pdpPriceNow) {
+                pdpPriceNow.textContent = '\u20B9' + Math.round(eff).toLocaleString('en-IN');
+                pdpPriceNow.classList.add('zm-sale-price-badge');
+            }
+            if (stickyPrice) {
+                stickyPrice.textContent = '\u20B9' + Math.round(eff).toLocaleString('en-IN');
+                stickyPrice.classList.add('zm-sale-price-badge');
+            }
             if (pdpPriceWas && comp != null && comp > eff) {
                 pdpPriceWas.textContent = '\u20B9' + Math.round(comp).toLocaleString('en-IN');
                 pdpPriceWas.classList.remove('d-none');
@@ -829,6 +899,7 @@
             if (!pdpQty || !v) return;
             var max = v.buyable ? Math.min(10, Math.max(1, parseInt(v.stock, 10) || 0)) : 1;
             pdpQty.max = String(max);
+            if (stickyQtyInput) stickyQtyInput.max = String(max);
             var q = parseInt(pdpQty.value, 10) || 1;
             if (q > max) {
                 pdpQty.value = String(max);
@@ -836,7 +907,7 @@
                     window.zmShowFlashToast('Maximum ' + max + ' units allowed for this product.', 'danger');
                 }
             }
-            if (stickyQtyHidden) stickyQtyHidden.value = pdpQty.value;
+            if (stickyQtyInput) stickyQtyInput.value = pdpQty.value;
         }
 
         function setSelectedVariant(id) {
@@ -1001,21 +1072,153 @@
             }
         }
 
-        if (pdpQty && stickyQtyHidden) {
+        if (pdpQty && stickyQtyInput) {
             var handlePdpQtyCheck = function () {
-                var val = parseInt(pdpQty.value, 10);
+                var val = parseInt(pdpQty.value, 10) || 1;
                 var max = parseInt(pdpQty.max, 10) || 10;
+                if (val < 1) val = 1;
                 if (val >= max) {
-                    if (val > max) pdpQty.value = String(max);
+                    if (val > max) {
+                        val = max;
+                        pdpQty.value = String(max);
+                    }
                     if (typeof window.zmShowFlashToast === 'function') {
                         window.zmShowFlashToast('Maximum ' + max + ' units allowed for this product.', 'danger');
                     }
                 }
-                stickyQtyHidden.value = pdpQty.value;
+                stickyQtyInput.value = String(val);
             };
             pdpQty.addEventListener('input', handlePdpQtyCheck);
             pdpQty.addEventListener('change', handlePdpQtyCheck);
+
+            document.addEventListener('click', function (e) {
+                var decBtn = e.target.closest('.js-sticky-qty-dec');
+                var incBtn = e.target.closest('.js-sticky-qty-inc');
+                if (!decBtn && !incBtn) return;
+                var cur = parseInt(stickyQtyInput.value, 10) || 1;
+                var max = parseInt(pdpQty.max || stickyQtyInput.max, 10) || 10;
+                if (decBtn && cur > 1) {
+                    cur -= 1;
+                    stickyQtyInput.value = String(cur);
+                    pdpQty.value = String(cur);
+                } else if (incBtn) {
+                    if (cur >= max) {
+                        if (typeof window.zmShowFlashToast === 'function') {
+                            window.zmShowFlashToast('Maximum ' + max + ' units allowed for this product.', 'danger');
+                        }
+                        return;
+                    }
+                    cur += 1;
+                    stickyQtyInput.value = String(cur);
+                    pdpQty.value = String(cur);
+                    if (cur >= max && typeof window.zmShowFlashToast === 'function') {
+                        window.zmShowFlashToast('Maximum ' + max + ' units allowed for this product.', 'danger');
+                    }
+                }
+            });
         }
+
+        // Fixed mobile Qty + Add to Cart + Buy Now bar until page scrolls down to #productAddForm's purchase row
+        (function initMobileStickyBuy() {
+            var stickyBar = document.getElementById('proStickyBuyBar');
+            var purchaseRow = document.querySelector('#productAddForm .pro-pdp-purchase-row') || document.getElementById('productAddForm');
+            if (!stickyBar || !purchaseRow) return;
+
+            var mqMobile = window.matchMedia('(max-width: 991.98px)');
+            var mobileNav = document.getElementById('proMobileNav');
+            var rafPending = false;
+
+            function hasBlockingOverlay() {
+                return document.body.classList.contains('modal-open')
+                    || !!document.querySelector('.offcanvas.show, .offcanvas.showing, .mk-search-screen:not([hidden])');
+            }
+
+            function syncStickyVisibility() {
+                rafPending = false;
+                if (!mqMobile.matches || hasBlockingOverlay()) {
+                    stickyBar.classList.remove('is-visible');
+                    stickyBar.setAttribute('aria-hidden', 'true');
+                    document.body.classList.remove('has-sticky-buy');
+                    return;
+                }
+                var navH = mobileNav ? mobileNav.offsetHeight : 58;
+                var triggerBottom = window.innerHeight - navH - 8;
+                var rect = purchaseRow.getBoundingClientRect();
+                var show = rect.bottom > triggerBottom;
+                stickyBar.classList.toggle('is-visible', show);
+                stickyBar.setAttribute('aria-hidden', show ? 'false' : 'true');
+                document.body.classList.toggle('has-sticky-buy', show);
+            }
+
+            function scheduleSync() {
+                if (rafPending) return;
+                rafPending = true;
+                requestAnimationFrame(syncStickyVisibility);
+            }
+
+            window.addEventListener('scroll', scheduleSync, { passive: true });
+            window.addEventListener('resize', scheduleSync, { passive: true });
+            document.addEventListener('shown.bs.offcanvas', scheduleSync);
+            document.addEventListener('hidden.bs.offcanvas', scheduleSync);
+            document.addEventListener('shown.bs.modal', scheduleSync);
+            document.addEventListener('hidden.bs.modal', scheduleSync);
+            document.addEventListener('cart:updated', scheduleSync);
+            if (typeof mqMobile.addEventListener === 'function') {
+                mqMobile.addEventListener('change', scheduleSync);
+            }
+            syncStickyVisibility();
+        })();
+
+        // PDP Product Share Menu (WhatsApp, Facebook, X, Telegram, Email, Copy link, Native Share)
+        (function initPdpShare() {
+            var shareBtn = document.getElementById('pdpShareBtn');
+            var wrap = shareBtn && shareBtn.closest('.pro-pdp-share-wrap');
+            if (!shareBtn || !wrap) return;
+
+            var url = shareBtn.getAttribute('data-share-url') || window.location.href;
+            var title = shareBtn.getAttribute('data-share-title') || document.title;
+            var text = shareBtn.getAttribute('data-share-text') || title;
+            var copyBtn = wrap.querySelector('.js-pdp-copy-link');
+            var copyLabel = wrap.querySelector('.js-pdp-copy-label');
+            var nativeRow = wrap.querySelector('.js-pdp-native-share-row');
+            var nativeBtn = wrap.querySelector('.js-pdp-native-share');
+
+            if (nativeRow && nativeBtn && typeof navigator.share === 'function') {
+                nativeRow.classList.remove('d-none');
+                nativeBtn.addEventListener('click', function () {
+                    navigator.share({ title: title, text: text, url: url }).catch(function () {});
+                });
+            }
+
+            if (copyBtn) {
+                copyBtn.addEventListener('click', function () {
+                    var copied = false;
+                    if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(url).catch(function () {});
+                        copied = true;
+                    }
+                    if (!copied) {
+                        var ta = document.createElement('textarea');
+                        ta.value = url;
+                        ta.setAttribute('readonly', '');
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        try { copied = document.execCommand('copy'); } catch (e) {}
+                        document.body.removeChild(ta);
+                    }
+                    if (copyLabel) {
+                        var orig = copyLabel.textContent;
+                        copyLabel.textContent = @json(__('Link copied!'));
+                        setTimeout(function () { copyLabel.textContent = orig; }, 1800);
+                    }
+                    if (typeof window.zmShowFlashToast === 'function') {
+                        window.zmShowFlashToast(@json(__('Product link copied!')), 'success');
+                    }
+                });
+            }
+        })();
     })();
     </script>
     <script>

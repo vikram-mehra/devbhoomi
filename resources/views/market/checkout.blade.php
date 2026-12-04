@@ -111,7 +111,7 @@
 @endphp
 <div class="pro-checkout">
 
-    <form method="post" action="{{ route('checkout.store') }}" class="pro-checkout__form" id="checkoutMainForm" novalidate>
+    <form method="post" action="{{ route('checkout.store') }}" class="pro-checkout__form" id="checkoutMainForm" data-pincode-ok="0" novalidate>
         @csrf
         <div class="row g-4 align-items-start">
             <div class="col-lg-7">
@@ -158,6 +158,7 @@
                             <input type="radio" name="address_id" value="" class="pro-checkout-address-tile__input visually-hidden" id="checkoutAddressNew"
                                 @if($selectedAddressId === '') checked @endif tabindex="-1" aria-hidden="true">
                         </div>
+                        <p id="checkoutSavedDeliveryStatus" class="small mt-3 mb-0" aria-live="polite" hidden></p>
                     @endif
 
                     <div id="pro-checkout-new-address" class="pro-checkout-new-address @if($addresses->isNotEmpty()) mt-4 pt-4 border-top border-light-subtle @endif @if($addresses->isNotEmpty() && ! $showNewAddressForm) d-none @endif" @if($addresses->isNotEmpty() && ! $showNewAddressForm) hidden @endif>
@@ -166,7 +167,7 @@
                         @endif
                         <div class="row g-3">
                             @guest
-                                <div class="col-12 mb-1 pb-3 border-bottom border-light-subtle">
+                                <div class="col-12">
                                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                                         <label class="pro-checkout-field-label mb-0" for="checkoutEmailInput">{{ __('Email address') }} <span class="text-danger">*</span></label>
                                         <span class="pro-checkout-login-prompt">
@@ -212,6 +213,7 @@
                                         <span class="visually-hidden">Loading...</span>
                                     </div>
                                 </div>
+                                <p id="checkoutPincodeStatus" class="small mt-1 mb-0 js-pincode-validation-msg" aria-live="polite" hidden></p>
                             </div>
                             <div class="col-md-4">
                                 <label class="pro-checkout-field-label" for="checkoutCityInput">{{ __('City') }} <span class="text-danger">*</span></label>
@@ -265,6 +267,10 @@
                             });
                             syncing = false;
                             showNewAddressForm();
+                            var newAddressRadio = document.getElementById('checkoutAddressNew');
+                            if (newAddressRadio) {
+                                newAddressRadio.dispatchEvent(new Event('change', { bubbles: true }));
+                            }
                             newAddressForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
                             var firstField = newAddressForm.querySelector('input[name="name"], input[name="phone"], input[name="line1"]');
                             if (firstField) {
@@ -279,13 +285,6 @@
                     </script>
                     @endif
 
-                    <div class="mt-4 pt-3 border-top border-light-subtle">
-                        @include('market.partials.pincode-check', [
-                            'pinId' => 'checkoutPincodeCheck',
-                            'pinValue' => old('pincode', optional($addresses->firstWhere('is_default') ?? $addresses->first())->pincode),
-                            'pinAutofill' => true,
-                        ])
-                    </div>
                 </div>
 
                 {{-- Payment: Razorpay only --}}
@@ -429,7 +428,7 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="pro-checkout-place-btn mt-4" id="checkoutPlaceBtn">{{ __('Place order') }}</button>
+                    <button type="submit" class="pro-checkout-place-btn mt-4" id="checkoutPlaceBtn" disabled>{{ __('Place order') }}</button>
                 </div>
             </div>
         </div>
@@ -491,6 +490,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var removeUrl = totalsEl ? totalsEl.getAttribute('data-remove-url') : '';
     var quoteUrl = totalsEl ? totalsEl.getAttribute('data-quote-url') : '';
     var couponApplied = @json($hasAppliedCoupon);
+    var shippingQuoteRequest = 0;
 
     if (!applyBtn || !couponInput || !couponMsg || !totalsEl || !totalEl || !validateUrl || !csrfToken) {
         return;
@@ -571,9 +571,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (pin) return pin;
         }
         var field = document.querySelector('.js-checkout-pincode-field');
-        if (field && field.value) return field.value;
-        var checkInput = document.querySelector('#checkoutMainForm .js-pincode-input');
-        return checkInput ? checkInput.value : '';
+        return field ? field.value : '';
     }
 
     function appendPincodeFields(body) {
@@ -585,6 +583,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function refreshShippingQuote() {
         if (!quoteUrl || !csrfToken) return;
+        var quoteRequest = ++shippingQuoteRequest;
         var body = new FormData();
         body.append('_token', csrfToken);
         appendPincodeFields(body);
@@ -606,6 +605,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .then(parseJsonResponse)
         .then(function (res) {
+            if (quoteRequest !== shippingQuoteRequest) return;
             if (!res.ok || !res.data) return;
             updateTotals(res.data.discount, res.data.tax, res.data.shipping_charge, res.data.shipping_label);
             if (couponApplied && couponMsg) {
@@ -624,19 +624,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         })
         .catch(function () {});
-    }
-
-    document.addEventListener('pincode:checked', function (e) {
-        if (e && e.detail && e.detail.serviceable) {
-            refreshShippingQuote();
-        }
-    });
-    document.querySelectorAll('#checkoutMainForm input[name="address_id"]').forEach(function (radio) {
-        radio.addEventListener('change', refreshShippingQuote);
-    });
-    var pinField = document.querySelector('.js-checkout-pincode-field');
-    if (pinField) {
-        pinField.addEventListener('change', refreshShippingQuote);
     }
 
     document.addEventListener('cart:updated', function (e) {
@@ -890,6 +877,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var stateInput = document.getElementById('checkoutStateInput');
         var spinner = document.querySelector('.js-pincode-spinner');
         var pinMsg = document.querySelector('.js-pincode-validation-msg');
+        var savedDeliveryMsg = document.getElementById('checkoutSavedDeliveryStatus');
         var emailInput = document.getElementById('checkoutEmailInput');
         var phoneInput = document.getElementById('checkoutPhoneInput');
         var nameInput = document.getElementById('checkoutNameInput');
@@ -902,6 +890,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         function setFieldMsg(el, msg, isError) {
             if (!el) return;
+            el.hidden = !msg;
             if (msg) {
                 el.style.display = 'block';
                 el.textContent = msg;
@@ -913,27 +902,73 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        // --- Pincode Autofill Logic ---
         var checkPincodeUrl = @json(route('pincode.check'));
-        var lastCheckedPin = '';
-        var checkingPin = false;
+        var checkRequest = 0;
 
-        function lookupPincode(pin) {
-            pin = String(pin || '').replace(/\D/g, '').slice(0, 6);
+        function getSelectedSavedAddress() {
+            var selected = form ? form.querySelector('input[name="address_id"]:checked') : null;
+            return selected && selected.value ? selected : null;
+        }
+
+        function currentDestination() {
+            var savedAddress = getSelectedSavedAddress();
+            return {
+                pin: savedAddress ? savedAddress.getAttribute('data-pincode') : (pinInput ? pinInput.value : ''),
+                key: savedAddress ? 'saved:' + savedAddress.value : 'new',
+                isSaved: !!savedAddress
+            };
+        }
+
+        function setCheckoutReady(serviceable) {
+            var placeButton = document.getElementById('checkoutPlaceBtn');
+            if (form) form.setAttribute('data-pincode-ok', serviceable ? '1' : '0');
+            if (placeButton) {
+                placeButton.disabled = !serviceable;
+                placeButton.classList.toggle('is-disabled', !serviceable);
+            }
+        }
+
+        function setDestinationStatus(message, state) {
+            var isSaved = !!getSelectedSavedAddress();
+            var targets = [
+                { element: pinMsg, visible: !isSaved },
+                { element: savedDeliveryMsg, visible: isSaved }
+            ];
+            targets.forEach(function (target) {
+                if (!target.element) return;
+                var text = target.visible ? message : '';
+                target.element.textContent = text;
+                target.element.hidden = !text;
+                target.element.style.display = text ? 'block' : 'none';
+                target.element.classList.remove('text-danger', 'text-success', 'text-muted');
+                if (text) {
+                    target.element.classList.add(state === 'error' ? 'text-danger' : (state === 'success' ? 'text-success' : 'text-muted'));
+                }
+            });
+        }
+
+        function clearCityState() {
+            if (cityInput) cityInput.value = '';
+            if (stateInput) stateInput.value = '';
+        }
+
+        function checkDestination() {
+            var destination = currentDestination();
+            var pin = String(destination.pin || '').replace(/\D/g, '').slice(0, 6);
+            var requestId = ++checkRequest;
+            setCheckoutReady(false);
+
             if (pin.length !== 6) {
-                if (cityInput) cityInput.value = '';
-                if (stateInput) stateInput.value = '';
-                setFieldMsg(pinMsg, '', false);
-                return;
-            }
-            if (pin === lastCheckedPin && cityInput && cityInput.value && stateInput && stateInput.value) {
+                if (!destination.isSaved) clearCityState();
+                if (spinner) spinner.classList.add('d-none');
+                setDestinationStatus('', '');
                 return;
             }
 
-            lastCheckedPin = pin;
-            checkingPin = true;
-            if (spinner) spinner.classList.remove('d-none');
-            setFieldMsg(pinMsg, 'Checking pincode delivery...', false);
+            if (spinner) {
+                spinner.classList.toggle('d-none', destination.isSaved);
+            }
+            setDestinationStatus('Checking delivery...', 'pending');
 
             fetch(checkPincodeUrl, {
                 method: 'POST',
@@ -950,30 +985,33 @@ document.addEventListener('DOMContentLoaded', function () {
                 return r.json().then(function (d) { return { ok: r.ok, data: d }; });
             })
             .then(function (res) {
-                checkingPin = false;
+                if (requestId !== checkRequest) return;
+                var current = currentDestination();
+                if (current.key !== destination.key || String(current.pin || '').replace(/\D/g, '').slice(0, 6) !== pin) return;
                 if (spinner) spinner.classList.add('d-none');
                 var d = res.data || {};
-                if (res.ok && d.serviceable && d.city && d.state) {
-                    if (cityInput) cityInput.value = d.city;
-                    if (stateInput) stateInput.value = d.state;
-                    setFieldMsg(pinMsg, 'Delivery available to ' + d.city + ', ' + d.state + '.', false);
-                    refreshShippingQuote();
-                } else if (res.ok && d.city && d.state) {
-                    // Location identified but might not be marked serviceable in custom table
-                    if (cityInput) cityInput.value = d.city;
-                    if (stateInput) stateInput.value = d.state;
-                    setFieldMsg(pinMsg, d.message || 'Delivery available to ' + d.city + ', ' + d.state + '.', false);
-                    refreshShippingQuote();
+                if (res.ok && d.serviceable) {
+                    if (!destination.isSaved) {
+                        if (cityInput && d.city) cityInput.value = d.city;
+                        if (stateInput && d.state) stateInput.value = d.state;
+                    }
+                    var message = d.city && d.state
+                        ? 'Delivery available to ' + d.city + ', ' + d.state
+                        : 'Delivery available to this pincode';
+                    setDestinationStatus(message, 'success');
+                    setCheckoutReady(true);
                 } else {
-                    if (cityInput) cityInput.value = '';
-                    if (stateInput) stateInput.value = '';
-                    setFieldMsg(pinMsg, d.message || 'Sorry, we do not deliver to this pincode yet.', true);
+                    if (!destination.isSaved) clearCityState();
+                    setDestinationStatus(res.ok ? 'Not deliverable to this pincode' : 'Could not check this pincode. Try again.', 'error');
                 }
+                refreshShippingQuote();
             })
             .catch(function () {
-                checkingPin = false;
+                if (requestId !== checkRequest) return;
                 if (spinner) spinner.classList.add('d-none');
-                setFieldMsg(pinMsg, 'Could not verify pincode. Please try again.', true);
+                setCheckoutReady(false);
+                setDestinationStatus('Could not check this pincode. Try again.', 'error');
+                refreshShippingQuote();
             });
         }
 
@@ -981,42 +1019,19 @@ document.addEventListener('DOMContentLoaded', function () {
             pinInput.addEventListener('input', function () {
                 var cleaned = this.value.replace(/\D/g, '').slice(0, 6);
                 this.value = cleaned;
-                if (cleaned.length === 6) {
-                    lookupPincode(cleaned);
-                } else {
-                    lastCheckedPin = '';
-                    if (cityInput) cityInput.value = '';
-                    if (stateInput) stateInput.value = '';
-                    setFieldMsg(pinMsg, '', false);
-
-                    // Clear message and input in check delivery field as well
-                    document.querySelectorAll('#checkoutMainForm .pro-pincode-check').forEach(function (wrap) {
-                        var wrapMsg = wrap.querySelector('.js-pincode-msg');
-                        if (wrapMsg) {
-                            wrapMsg.hidden = true;
-                            wrapMsg.textContent = '';
-                            wrapMsg.classList.remove('is-ok', 'is-bad');
-                        }
-                        var wrapInput = wrap.querySelector('.js-pincode-input');
-                        if (wrapInput && wrapInput.value !== cleaned) {
-                            wrapInput.value = cleaned;
-                        }
-                    });
-                }
+                checkDestination();
             });
             pinInput.addEventListener('blur', function () {
                 var cleaned = this.value.replace(/\D/g, '').slice(0, 6);
                 if (cleaned.length > 0 && cleaned.length < 6) {
                     setFieldMsg(pinMsg, 'Please enter a complete 6-digit pincode.', true);
-                } else if (cleaned.length === 6 && (!cityInput || !cityInput.value)) {
-                    lookupPincode(cleaned);
                 }
             });
-            // If pincode already pre-filled on load (e.g. after redirect or saved draft)
-            if (pinInput.value && pinInput.value.replace(/\D/g, '').length === 6) {
-                lookupPincode(pinInput.value);
-            }
         }
+        document.querySelectorAll('#checkoutMainForm input[name="address_id"]').forEach(function (radio) {
+            radio.addEventListener('change', checkDestination);
+        });
+        checkDestination();
 
         // --- Phone Validation Logic ---
         function validatePhone(showMsg) {
@@ -1079,11 +1094,17 @@ document.addEventListener('DOMContentLoaded', function () {
         // --- Form Submission Validation ---
         if (form) {
             form.addEventListener('submit', function (e) {
-                var selectedSavedAddress = form.querySelector('input[name="address_id"]:checked');
-                var isUsingSaved = selectedSavedAddress && selectedSavedAddress.value !== '';
+                var selectedSavedRadio = form.querySelector('input[name="address_id"]:checked');
+                var isUsingSaved = selectedSavedRadio && selectedSavedRadio.value !== '';
 
                 var hasError = false;
                 var firstInvalidEl = null;
+
+                if (form.getAttribute('data-pincode-ok') !== '1') {
+                    setDestinationStatus('Please check delivery for this pincode before placing the order.', 'error');
+                    hasError = true;
+                    firstInvalidEl = firstInvalidEl || getSelectedSavedAddress() || pinInput;
+                }
 
                 // Always validate email for guest
                 if (emailInput && emailInput.type !== 'hidden') {
@@ -1124,7 +1145,8 @@ document.addEventListener('DOMContentLoaded', function () {
                         setFieldMsg(pinMsg, 'Please enter a valid 6-digit delivery pincode.', true);
                         hasError = true;
                         firstInvalidEl = firstInvalidEl || pinInput;
-                    } else if (!cityInput || !cityInput.value.trim() || !stateInput || !stateInput.value.trim()) {
+                    } else if (form.getAttribute('data-pincode-ok') === '1'
+                        && (!cityInput || !cityInput.value.trim() || !stateInput || !stateInput.value.trim())) {
                         setFieldMsg(pinMsg, 'Valid city and state could not be loaded for this pincode.', true);
                         hasError = true;
                         firstInvalidEl = firstInvalidEl || pinInput;

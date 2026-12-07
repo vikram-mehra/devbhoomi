@@ -34,13 +34,16 @@ class DashboardController extends Controller
         $byStatus = (clone $paid)->select('status', DB::raw('count(*) as c'))->groupBy('status')->pluck('c', 'status');
 
         $chartDays = collect(range(6, 0))->map(function ($i) {
-            return now()->subDays($i)->format('Y-m-d');
+            return now()->subDays($i)->toDateString();
         });
+        $chartFrom = now()->subDays(6)->startOfDay();
         $ordersByDayRaw = (clone $paid)
-            ->where('created_at', '>=', now()->subDays(6)->startOfDay())
-            ->selectRaw('DATE(created_at) as day, COUNT(*) as total')
-            ->groupBy('day')
-            ->pluck('total', 'day');
+            ->where('created_at', '>=', $chartFrom)
+            ->get(['created_at'])
+            ->groupBy(function (Order $order) {
+                return optional($order->created_at)->timezone(config('app.timezone'))->toDateString();
+            })
+            ->map->count();
         $ordersByDay = $chartDays->mapWithKeys(function ($day) use ($ordersByDayRaw) {
             return [$day => (int) ($ordersByDayRaw[$day] ?? 0)];
         });

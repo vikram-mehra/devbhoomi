@@ -69,20 +69,25 @@
                 <div class="card-body">
                     <h2 class="h6 fw-bold mb-1">{{ __('Orders — last 7 days') }}</h2>
                     <p class="text-muted small mb-3">{{ __('Daily paid order volume') }}</p>
-                    <div class="d-flex align-items-end gap-2" style="min-height: 140px;" role="img" aria-label="{{ __('Orders chart last 7 days') }}">
+                    @php $chartHasOrders = (int) $ordersByDay->sum() > 0; @endphp
+                    @if(! $chartHasOrders)
+                        <p class="text-muted small mb-3 text-center">{{ __('No paid orders in the last 7 days.') }}</p>
+                    @endif
+                    <div class="admin-orders-chart" role="img" aria-label="{{ __('Orders chart last 7 days') }}">
                         @foreach($chartDays as $day)
                             @php
                                 $count = (int) ($ordersByDay[$day] ?? 0);
-                                $pct = round(($count / $chartMax) * 100);
+                                $barPx = $chartHasOrders ? max(6, (int) round(($count / $chartMax) * 120)) : 6;
                                 $label = \Carbon\Carbon::parse($day)->format('D');
                             @endphp
-                            <div class="flex-fill text-center">
+                            <div class="admin-orders-chart__col">
+                                <span class="admin-orders-chart__count">{{ $count }}</span>
                                 <div
-                                    class="bg-primary bg-opacity-75 rounded-top mx-auto"
-                                    style="height: {{ max(4, $pct) }}%; max-height: 120px; width: 100%; max-width: 2.5rem;"
-                                    title="{{ $count }} {{ __('orders') }}"
+                                    class="admin-orders-chart__bar"
+                                    style="height: {{ $barPx }}px;"
+                                    title="{{ $day }}: {{ $count }} {{ __('orders') }}"
                                 ></div>
-                                <span class="d-block small text-muted mt-1">{{ $label }}</span>
+                                <span class="admin-orders-chart__label">{{ $label }}</span>
                             </div>
                         @endforeach
                     </div>

@@ -2,8 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\ShipmentStatus;
 use App\Models\Order;
 use App\Models\OrderTrackingEvent;
+use App\Models\Shipment;
+use App\Models\ShipmentTrackingEvent;
+use App\Services\Courier\Support\StatusMapper;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -168,15 +172,11 @@ class DelhiveryTrackingSyncService
             $order->courier_name = 'Delhivery';
         }
 
-        $previousStatus = $order->status;
         $this->syncOrderStatus($order, $statusType, $statusName);
         $order->save();
 
         $this->storeEvents($order, $shipment, $source, $awb);
-
-        if ($order->status === 'shipped' && $previousStatus !== 'shipped') {
-            app(OrderDispatchMailService::class)->sendIfDispatched($order->fresh() ?: $order);
-        }
+        $this->syncCourierShipment($order, $shipment, $statusName, $statusType, $awb, $source);
 
         return true;
     }
@@ -193,6 +193,16 @@ class DelhiveryTrackingSyncService
             $order = Order::query()->where('tracking_id', $awb)->first();
             if ($order) {
                 return $order;
+            }
+
+            $shipmentRow = Shipment::query()
+                ->where(function ($query) use ($awb) {
+                    $query->where('awb', $awb)->orWhere('tracking_number', $awb);
+                })
+                ->orderByDesc('id')
+                ->first();
+            if ($shipmentRow) {
+                return $shipmentRow->order;
             }
         }
 
@@ -305,5 +315,140 @@ class DelhiveryTrackingSyncService
                 ]
             );
         }
+    }
+
+    /**
+     * Keep the order-list Shipment column in sync with Delhivery tracking.
+     *
+     * @param  array<string, mixed>  $shipmentPayload
+     */
+    protected function syncCourierShipment(
+        Order $order,
+        array $shipmentPayload,
+        string $statusName,
+        string $statusType,
+        string $awb,
+        string $source
+    ): void {
+        $mapped = StatusMapper::delhivery($statusName, $statusType);
+        $row = $this->resolveShipmentRow($order, $awb);
+
+        if (! $row) {
+            $row = Shipment::create([
+                'order_id' => $order->id,
+                'courier_partner' => 'delhivery',
+                'awb' => $awb !== '' ? $awb : null,
+                'tracking_number' => $awb !== '' ? $awb : null,
+                'status' => $mapped,
+                'delivered_at' => $mapped === ShipmentStatus::DELIVERED ? now() : null,
+                'raw_response' => ['source' => $source],
+            ]);
+        } else {
+            $payload = [
+                'status' => $mapped,
+                'failure_reason' => null,
+            ];
+            if ($awb !== '') {
+                $payload['awb'] = $awb;
+                $payload['tracking_number'] = $awb;
+            }
+            if (! $row->courier_partner) {
+                $payload['courier_partner'] = 'delhivery';
+            }
+            if ($mapped === ShipmentStatus::DELIVERED && ! $row->delivered_at) {
+                $payload['delivered_at'] = now();
+            }
+            $row->forceFill($payload)->save();
+        }
+
+        $this->storeShipmentEvents($row, $shipmentPayload, $mapped, $statusName);
+    }
+
+    protected function resolveShipmentRow(Order $order, string $awb): ?Shipment
+    {
+        if ($awb !== '') {
+            $match = Shipment::query()
+                ->where('order_id', $order->id)
+                ->where(function ($query) use ($awb) {
+                    $query->where('awb', $awb)->orWhere('tracking_number', $awb);
+                })
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id')
+                ->first();
+            if ($match) {
+                return $match;
+            }
+        }
+
+        return $order->latestShipment()->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $shipmentPayload
+     */
+    protected function storeShipmentEvents(Shipment $shipment, array $shipmentPayload, string $mappedStatus, string $statusName): void
+    {
+        $scans = $shipmentPayload['Scans'] ?? [];
+        if (! is_array($scans) || $scans === []) {
+            $this->rememberShipmentEvent(
+                $shipment,
+                $mappedStatus,
+                $statusName,
+                trim((string) data_get($shipmentPayload, 'Status.StatusLocation', '')),
+                now()
+            );
+
+            return;
+        }
+
+        foreach ($scans as $row) {
+            $detail = is_array($row['ScanDetail'] ?? null) ? $row['ScanDetail'] : (is_array($row) ? $row : []);
+            $title = trim((string) ($detail['Scan'] ?? ($detail['ScanType'] ?? '')));
+            if ($title === '') {
+                continue;
+            }
+            $eventTime = null;
+            if (! empty($detail['ScanDateTime']) || ! empty($detail['StatusDateTime'])) {
+                try {
+                    $eventTime = Carbon::parse((string) ($detail['ScanDateTime'] ?? $detail['StatusDateTime']));
+                } catch (\Throwable $e) {
+                    $eventTime = null;
+                }
+            }
+            $this->rememberShipmentEvent(
+                $shipment,
+                StatusMapper::delhivery($title, (string) ($detail['ScanType'] ?? '')),
+                $title,
+                trim((string) ($detail['ScannedLocation'] ?? '')),
+                $eventTime
+            );
+        }
+    }
+
+    protected function rememberShipmentEvent(
+        Shipment $shipment,
+        string $status,
+        string $courierStatus,
+        string $location,
+        $eventTime
+    ): void {
+        $time = $eventTime ?: now();
+        $exists = ShipmentTrackingEvent::query()
+            ->where('shipment_id', $shipment->id)
+            ->where('courier_status', $courierStatus !== '' ? $courierStatus : null)
+            ->where('location', $location !== '' ? $location : null)
+            ->where('event_time', $time)
+            ->exists();
+        if ($exists) {
+            return;
+        }
+
+        ShipmentTrackingEvent::create([
+            'shipment_id' => $shipment->id,
+            'status' => $status,
+            'courier_status' => $courierStatus !== '' ? $courierStatus : null,
+            'location' => $location !== '' ? $location : null,
+            'event_time' => $time,
+        ]);
     }
 }

@@ -16,28 +16,28 @@
             <div class="admin-stat-card h-100">
                 <div class="admin-stat-card__label">{{ __('Orders') }}</div>
                 <div class="admin-stat-card__value">{{ number_format($ordersCount) }}</div>
-                <p class="text-muted small mb-0 mt-1">{{ __('Total orders') }}</p>
+                <p class="text-muted small mb-0 mt-1">{{ __('Only paid') }}</p>
             </div>
         </div>
         <div class="col-6 col-lg">
             <div class="admin-stat-card h-100">
                 <div class="admin-stat-card__label">{{ __('Pending orders') }}</div>
                 <div class="admin-stat-card__value">{{ number_format($pendingOrders) }}</div>
-                <p class="text-muted small mb-0 mt-1">{{ __('Awaiting processing') }}</p>
+                <p class="text-muted small mb-0 mt-1">{{ __('Paid, awaiting processing') }}</p>
             </div>
         </div>
         <div class="col-6 col-lg">
             <div class="admin-stat-card h-100">
                 <div class="admin-stat-card__label">{{ __('Delivered orders') }}</div>
                 <div class="admin-stat-card__value">{{ number_format($deliveredOrders) }}</div>
-                <p class="text-muted small mb-0 mt-1">{{ __('Successfully delivered') }}</p>
+                <p class="text-muted small mb-0 mt-1">{{ __('Paid and delivered') }}</p>
             </div>
         </div>
         <div class="col-6 col-lg">
             <div class="admin-stat-card h-100">
                 <div class="admin-stat-card__label">{{ __('Today orders') }}</div>
                 <div class="admin-stat-card__value">{{ number_format($todayOrders) }}</div>
-                <p class="text-muted small mb-0 mt-1">{{ __('Orders placed today') }}</p>
+                <p class="text-muted small mb-0 mt-1">{{ __('Paid orders placed today') }}</p>
             </div>
         </div>
         <div class="col-6 col-lg">
@@ -68,7 +68,7 @@
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <h2 class="h6 fw-bold mb-1">{{ __('Orders — last 7 days') }}</h2>
-                    <p class="text-muted small mb-3">{{ __('Daily order volume') }}</p>
+                    <p class="text-muted small mb-3">{{ __('Daily paid order volume') }}</p>
                     <div class="d-flex align-items-end gap-2" style="min-height: 140px;" role="img" aria-label="{{ __('Orders chart last 7 days') }}">
                         @foreach($chartDays as $day)
                             @php

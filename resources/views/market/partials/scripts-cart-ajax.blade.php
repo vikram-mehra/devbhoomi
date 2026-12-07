@@ -26,6 +26,114 @@
                 return '₹' + Math.round(n).toLocaleString('en-IN');
             }
 
+            function escapeHtml(str) {
+                return String(str || '').replace(/[&<>"']/g, function (ch) {
+                    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+                });
+            }
+
+            function renderSpendOffer(data) {
+                var wrap = document.getElementById('drawerSpendOfferWrap');
+                var blocks = document.querySelectorAll('.js-spend-offer');
+                var discountRow = document.getElementById('drawerSpendDiscountRow');
+                var discountEl = document.getElementById('drawerSpendDiscount');
+                if (discountRow && discountEl) {
+                    var disc = data && data.discount ? Number(data.discount) : 0;
+                    if (disc > 0) {
+                        discountRow.style.display = '';
+                        discountEl.textContent = '-' + formatMoney(disc);
+                    } else {
+                        discountRow.style.display = 'none';
+                    }
+                }
+                if (!data || !data.enabled || !data.tiers || !data.tiers.length) {
+                    if (wrap) wrap.style.display = 'none';
+                    blocks.forEach(function (el) { el.style.display = 'none'; });
+                    window.lastSpendPercent = 0;
+                    paintOfferPrices(0);
+                    return;
+                }
+                if (wrap) wrap.style.display = '';
+                if (!blocks.length && wrap) {
+                    wrap.innerHTML = '<div class="pro-spend-offer js-spend-offer" data-spend-offer="1">' +
+                        '<div class="pro-spend-offer__kicker"></div>' +
+                        '<p class="pro-spend-offer__headline js-spend-headline"></p>' +
+                        '<div class="pro-spend-offer__unlock js-spend-unlock" hidden></div>' +
+                        '<div class="pro-spend-offer__track"><div class="pro-spend-offer__rail"><span class="pro-spend-offer__fill js-spend-fill"></span></div>' +
+                        '<div class="pro-spend-offer__tiers js-spend-tiers"></div></div></div>';
+                    blocks = wrap.querySelectorAll('.js-spend-offer');
+                }
+                blocks.forEach(function (el) {
+                    el.style.display = '';
+                    el.setAttribute('data-discount-percent', String(data.discount_percent || 0));
+                    var kicker = el.querySelector('.pro-spend-offer__kicker');
+                    if (kicker && data.heading) kicker.textContent = data.heading;
+                    var headline = el.querySelector('.js-spend-headline');
+                    if (headline) headline.textContent = data.headline || '';
+                    var unlock = el.querySelector('.js-spend-unlock');
+                    if (unlock) {
+                        unlock.hidden = !data.unlocked_label;
+                        unlock.textContent = data.unlocked_label || '';
+                    }
+                    var fill = el.querySelector('.js-spend-fill');
+                    if (fill) fill.style.width = (parseInt(data.progress_percent, 10) || 0) + '%';
+                    var tiersEl = el.querySelector('.js-spend-tiers');
+                    if (tiersEl) {
+                        tiersEl.innerHTML = data.tiers.map(function (tier) {
+                            var left = typeof tier.position_percent !== 'undefined' ? parseInt(tier.position_percent, 10) : 0;
+                            return '<div class="pro-spend-offer__tier' + (tier.unlocked ? ' is-unlocked' : '') + '" style="left:' + left + '%;">' +
+                                '<span class="pro-spend-offer__dot"><i class="bi bi-check2"></i></span>' +
+                                '<span class="pro-spend-offer__tier-off">' + escapeHtml(tier.label) + '</span>' +
+                                '<span class="pro-spend-offer__tier-shop">' + escapeHtml(tier.shop_label) + '</span>' +
+                                '</div>';
+                        }).join('');
+                    }
+                });
+                window.lastSpendPercent = data.discount_percent || 0;
+                paintOfferPrices(window.lastSpendPercent);
+            }
+            window.renderSpendOffer = renderSpendOffer;
+
+            function paintOfferPrices(percent) {
+                percent = parseFloat(percent) || 0;
+                document.querySelectorAll('[data-unit-price]').forEach(function (card) {
+                    var unit = parseFloat(card.getAttribute('data-unit-price')) || 0;
+                    var qtyEl = card.querySelector('.js-drawer-qty-val, .js-checkout-qty-val, .js-cart-qty-input');
+                    var qty = qtyEl
+                        ? (parseInt(qtyEl.value || qtyEl.textContent, 10) || 1)
+                        : 1;
+                    var offerUnit = percent > 0 ? unit * (1 - percent / 100) : unit;
+                    var line = unit * qty;
+                    var offerLine = offerUnit * qty;
+                    var save = Math.max(0, Math.round(line - offerLine));
+                    var totalEl = card.querySelector('.js-drawer-item-total, .js-checkout-line-price, .js-item-total');
+                    var compareEl = card.querySelector('.js-offer-line-compare');
+                    var unitWrap = card.querySelector('.js-offer-unit-wrap');
+                    var badge = card.querySelector('.js-offer-save-badge');
+                    if (compareEl) {
+                        compareEl.hidden = !(percent > 0 && offerLine < line);
+                        compareEl.textContent = '₹' + line.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    }
+                    if (totalEl) {
+                        totalEl.textContent = '₹' + offerLine.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    }
+                    if (unitWrap) {
+                        unitWrap.innerHTML = percent > 0 && offerUnit < unit
+                            ? '<del>₹' + unit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</del><span class="is-offer">₹' + offerUnit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span>'
+                            : '₹' + unit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    }
+                    if (badge) {
+                        badge.hidden = save <= 0;
+                        badge.innerHTML = save > 0 ? '<i class="bi bi-tag-fill"></i> ₹' + save + ' OFF' : '';
+                    }
+                });
+            }
+            window.paintOfferPrices = paintOfferPrices;
+            var bootSpend = document.querySelector('.js-spend-offer');
+            if (bootSpend) {
+                window.lastSpendPercent = parseFloat(bootSpend.getAttribute('data-discount-percent')) || 0;
+            }
+
             function updateCartBadges(count) {
                 var mobileBadges = document.querySelectorAll('.pro-mobile-nav__badge');
                 var desktopBadges = document.querySelectorAll('.mk-myntra-bag-badge');
@@ -108,6 +216,7 @@
                     }
                 }
                 if (totalEl) totalEl.textContent = formatMoney(data.total);
+                renderSpendOffer(data.spend_offer || null);
 
                 // Calculate count dynamically from UI quantities if not provided
                 if (typeof totalQty === 'undefined') {
@@ -124,6 +233,8 @@
 
                 if (totalQty === 0) {
                     if (summaryBlock) summaryBlock.style.display = 'none';
+                    var spendWrap = document.getElementById('drawerSpendOfferWrap');
+                    if (spendWrap) spendWrap.style.display = 'none';
                     if (emptyState) {
                         emptyState.style.display = 'block';
                     } else {
@@ -303,9 +414,9 @@
                             var mainInput = mainCard.querySelector('.js-cart-qty-input');
                             if (mainInput) {
                                 mainInput.value = qty;
-                                var unitPriceMain = parseFloat(mainCard.querySelector('.js-item-unit').getAttribute('data-unit-price')) || 0;
-                                var mainItemTotalEl = mainCard.querySelector('.js-item-total');
-                                if (mainItemTotalEl) mainItemTotalEl.textContent = '₹' + Math.round(unitPriceMain * qty).toLocaleString('en-IN');
+                                if (typeof paintOfferPrices === 'function') {
+                                    paintOfferPrices(window.lastSpendPercent || 0);
+                                }
                                 var mainCompareEl = mainCard.querySelector('.js-cart-item-compare');
                                 if (mainCompareEl) {
                                     var cmpUnitMain = parseFloat(mainCompareEl.getAttribute('data-compare-unit')) || 0;
@@ -742,15 +853,13 @@
                             }
                             if (minusBtn) minusBtn.style.visibility = 'visible';
 
-                            var unitPrice = parseFloat(card.getAttribute('data-unit-price')) || 0;
-                            var totalEl = card.querySelector('.js-drawer-item-total');
-                            if (totalEl) {
-                                totalEl.textContent = '₹' + Math.round(unitPrice * qty).toLocaleString('en-IN');
-                            }
                             var compareEl = card.querySelector('.js-drawer-item-compare');
                             if (compareEl) {
                                 var compareUnit = parseFloat(compareEl.getAttribute('data-compare-unit')) || 0;
                                 compareEl.textContent = '₹' + Math.round(compareUnit * qty).toLocaleString('en-IN');
+                            }
+                            if (typeof paintOfferPrices === 'function') {
+                                paintOfferPrices(window.lastSpendPercent || 0);
                             }
 
                             patchDrawerCart(card.getAttribute('data-item-id'), qty, card);
@@ -775,15 +884,13 @@
                                 valEl.textContent = qty;
                                 if (qty < 2 && minusBtn) minusBtn.style.visibility = 'hidden';
 
-                                var unitPrice = parseFloat(card.getAttribute('data-unit-price')) || 0;
-                                var totalEl = card.querySelector('.js-drawer-item-total');
-                                if (totalEl) {
-                                    totalEl.textContent = '₹' + Math.round(unitPrice * qty).toLocaleString('en-IN');
-                                }
                                 var compareEl = card.querySelector('.js-drawer-item-compare');
                                 if (compareEl) {
                                     var compareUnit = parseFloat(compareEl.getAttribute('data-compare-unit')) || 0;
                                     compareEl.textContent = '₹' + Math.round(compareUnit * qty).toLocaleString('en-IN');
+                                }
+                                if (typeof paintOfferPrices === 'function') {
+                                    paintOfferPrices(window.lastSpendPercent || 0);
                                 }
 
                                 patchDrawerCart(card.getAttribute('data-item-id'), qty, card);
@@ -824,12 +931,12 @@
                             plusBtn.style.cursor = '';
                         }
                     }
-                    if (priceEl) {
-                        priceEl.textContent = formatMoney(unitPrice * qty);
-                    }
                     if (compareEl) {
                         var compareUnit = parseFloat(compareEl.getAttribute('data-compare-unit')) || 0;
                         compareEl.textContent = formatMoney(compareUnit * qty);
+                    }
+                    if (typeof paintOfferPrices === 'function') {
+                        paintOfferPrices(window.lastSpendPercent || 0);
                     }
                 };
 

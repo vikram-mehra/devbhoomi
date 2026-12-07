@@ -68,6 +68,7 @@ class CheckoutController extends Controller
 
         $couponDiscount = 0.0;
         $appliedCouponCode = null;
+        $spendOfferService = app(\App\Services\CartSpendOfferService::class);
         $couponInput = old('coupon_code', session('checkout_coupon_code'));
         if ($couponInput) {
             try {
@@ -83,6 +84,12 @@ class CheckoutController extends Controller
             }
         }
 
+        $combinedOffer = $spendOfferService->combineWithCoupon($subtotal, $couponDiscount);
+        $spendOffer = $combinedOffer['progress'];
+        $spendDiscount = $combinedOffer['spend'];
+        $couponDiscount = $combinedOffer['coupon'];
+        $offerDiscountTotal = $combinedOffer['total'];
+
         $validateCouponPath = parse_url(url('/checkout/validate-coupon'), PHP_URL_PATH) ?: '/checkout/validate-coupon';
         $removeCouponPath = parse_url(url('/checkout/remove-coupon'), PHP_URL_PATH) ?: '/checkout/remove-coupon';
         $quoteShippingPath = parse_url(url('/checkout/quote-shipping'), PHP_URL_PATH) ?: '/checkout/quote-shipping';
@@ -90,7 +97,8 @@ class CheckoutController extends Controller
         return view('market.checkout', compact(
             'items', 'subtotal', 'shippingCharge', 'isFreeShipping', 'taxAmount', 'addresses', 'promoCoupons', 'razorpayConfigured',
             'couponDiscount', 'appliedCouponCode', 'validateCouponPath', 'removeCouponPath', 'quoteShippingPath', 'states',
-            'cartWeightGrams', 'cartWeightKg', 'checkoutPincode', 'shippingOriginal', 'shippingDiscountPercent', 'shippingDiscountAmount'
+            'cartWeightGrams', 'cartWeightKg', 'checkoutPincode', 'shippingOriginal', 'shippingDiscountPercent', 'shippingDiscountAmount',
+            'spendOffer', 'spendDiscount', 'offerDiscountTotal'
         ));
     }
 
@@ -126,7 +134,8 @@ class CheckoutController extends Controller
             ], 422);
         }
 
-        $discount = $resolved['discount'];
+        $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, $resolved['discount']);
+        $discount = $combined['total'];
         $coupon = $resolved['coupon'];
         $total = $pricing->grandTotal($subtotalExclusive, $shippingCharge, $taxAmount, $discount);
 
@@ -134,8 +143,10 @@ class CheckoutController extends Controller
 
         return response()->json([
             'code' => $coupon->code,
-            'discount' => $discount,
-            'discount_formatted' => '₹'.number_format($discount, 2),
+            'discount' => $combined['coupon'],
+            'discount_formatted' => '₹'.number_format($combined['coupon'], 2),
+            'spend_discount' => $combined['spend'],
+            'spend_offer' => $combined['progress'],
             'subtotal' => $subtotal,
             'shipping_charge' => $shippingCharge,
             'shipping_original' => $deliveryBreakdown['original_shipping'],
@@ -171,11 +182,14 @@ class CheckoutController extends Controller
         $subtotal = $pricing->inclusiveSubtotal($items);
         $deliveryBreakdown = $shipping->deliveryCalculationForCart($items, $subtotal, $this->requestPincode($request));
         $shippingCharge = $deliveryBreakdown['final_shipping'];
-        $total = $pricing->grandTotal($subtotalExclusive, $shippingCharge, $taxAmount, 0);
+        $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, 0);
+        $total = $pricing->grandTotal($subtotalExclusive, $shippingCharge, $taxAmount, $combined['total']);
 
         return response()->json([
             'message' => __('Coupon removed.'),
             'discount' => 0,
+            'spend_discount' => $combined['spend'],
+            'spend_offer' => $combined['progress'],
             'subtotal' => $subtotal,
             'shipping_charge' => $shippingCharge,
             'shipping_original' => $deliveryBreakdown['original_shipping'],
@@ -386,6 +400,9 @@ class CheckoutController extends Controller
             }
         }
 
+        $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, $discount);
+        $discount = $combined['total'];
+
         $grand = $pricing->grandTotal($subtotalExclusive, $shippingFinal, $taxAmount, $discount);
         $walletUse = 0.0;
         $payable = round($grand - $walletUse, 2);
@@ -550,7 +567,8 @@ class CheckoutController extends Controller
             }
         }
 
-        $total = $pricing->grandTotal($subtotalExclusive, $shippingCharge, $taxAmount, $discount);
+        $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, $discount);
+        $total = $pricing->grandTotal($subtotalExclusive, $shippingCharge, $taxAmount, $combined['total']);
 
         return response()->json([
             'pincode' => PincodeServiceability::normalizePincode($pincode),
@@ -561,7 +579,9 @@ class CheckoutController extends Controller
             'shipping_discount_amount' => $deliveryBreakdown['discount_amount'],
             'tax' => $taxAmount,
             'tax_formatted' => '₹'.number_format($taxAmount, 2),
-            'discount' => $discount,
+            'discount' => $combined['coupon'],
+            'spend_discount' => $combined['spend'],
+            'spend_offer' => $combined['progress'],
             'coupon_error' => $couponError,
             'total' => $total,
             'total_formatted' => '₹'.number_format($total, 2),

@@ -1340,6 +1340,41 @@ html[data-admin-theme="dark"] .admin-chip--muted {
     font-size: 0.75rem;
     color: var(--admin-text-muted);
 }
+.admin-orders-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.45rem;
+    min-height: 168px;
+}
+.admin-orders-chart__col {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 168px;
+}
+.admin-orders-chart__count {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--admin-text-muted);
+    line-height: 1;
+    margin-bottom: 0.3rem;
+}
+.admin-orders-chart__bar {
+    width: 100%;
+    max-width: 2.5rem;
+    border-radius: 6px 6px 0 0;
+    background: var(--admin-teal);
+    opacity: 0.82;
+}
+.admin-orders-chart__label {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.72rem;
+    color: var(--admin-text-muted);
+}
 @media (min-width: 992px) {
     .admin-orders-toolbar,
     .admin-orders-toolbar__row {

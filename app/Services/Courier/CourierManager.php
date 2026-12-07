@@ -197,7 +197,7 @@ class CourierManager
         }
 
         $result = $this->driver($shipment->courier_partner)->trackShipment($awb);
-        if ($result->success && $result->status) {
+        if ($result->success) {
             $this->applyTracking($shipment, $result);
         }
 
@@ -230,10 +230,15 @@ class CourierManager
     public function applyTracking(Shipment $shipment, TrackingResult $result): void
     {
         DB::transaction(function () use ($shipment, $result) {
-            $shipment->update([
-                'status' => $result->status ?: $shipment->status,
-                'delivered_at' => $result->status === ShipmentStatus::DELIVERED ? now() : $shipment->delivered_at,
-            ]);
+            $status = $result->status ?: $shipment->status;
+
+            $shipment->forceFill([
+                'status' => $status ?: $shipment->status,
+                'delivered_at' => $status === ShipmentStatus::DELIVERED
+                    ? ($shipment->delivered_at ?: now())
+                    : $shipment->delivered_at,
+                'failure_reason' => null,
+            ])->save();
 
             foreach ($result->events as $event) {
                 ShipmentTrackingEvent::create([
@@ -248,7 +253,7 @@ class CourierManager
             }
 
             $order = $shipment->order;
-            if ($order && $result->status === ShipmentStatus::DELIVERED && $order->status !== 'delivered') {
+            if ($order && $status === ShipmentStatus::DELIVERED && $order->status !== 'delivered') {
                 $order->update([
                     'status' => 'delivered',
                     'delivered_at' => now(),
@@ -287,9 +292,7 @@ class CourierManager
     {
         $reference = $request ? $request->reference : $this->requests->reference($order, $courier);
 
-        $shouldSendDispatchMail = false;
-
-        DB::transaction(function () use ($order, $courier, $request, $result, $reference, &$shouldSendDispatchMail) {
+        DB::transaction(function () use ($order, $courier, $request, $result, $reference) {
             $payload = [
                 'order_id' => $order->id,
                 'courier_partner' => $courier,
@@ -323,13 +326,8 @@ class CourierManager
                     'status' => in_array($order->status, ['delivered', 'cancelled', 'returned'], true) ? $order->status : 'shipped',
                     'shipped_at' => $order->shipped_at ?: now(),
                 ]);
-                $shouldSendDispatchMail = true;
             }
         });
-
-        if ($shouldSendDispatchMail) {
-            app(\App\Services\OrderDispatchMailService::class)->sendIfDispatched($order->fresh() ?: $order);
-        }
     }
 
     protected function safeRequest(Order $order, string $courier): ?ShipmentRequest

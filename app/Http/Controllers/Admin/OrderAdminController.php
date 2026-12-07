@@ -161,7 +161,6 @@ class OrderAdminController extends Controller
             if (! $freshOrder->shipped_at) {
                 $freshOrder->forceFill(['shipped_at' => now()])->saveQuietly();
             }
-            app(OrderDispatchMailService::class)->sendIfDispatched($freshOrder);
         }
 
         return $this->respondWithTrackingPoll(
@@ -269,7 +268,6 @@ class OrderAdminController extends Controller
                         if (! $order->shipped_at) {
                             $order->forceFill(['shipped_at' => now()])->saveQuietly();
                         }
-                        app(OrderDispatchMailService::class)->sendIfDispatched($order->fresh() ?: $order);
                     }
                 }
             }
@@ -402,12 +400,6 @@ class OrderAdminController extends Controller
     private function sendOrderStatusEmail(Order $order, ?string $previousStatus): void
     {
         try {
-            if ($order->status === 'shipped') {
-                app(OrderDispatchMailService::class)->sendIfDispatched($order->fresh() ?: $order);
-
-                return;
-            }
-
             $recipient = $order->customerDisplayEmail();
             if (! $recipient) {
                 return;

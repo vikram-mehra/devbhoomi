@@ -231,7 +231,7 @@ class Order extends Model
 
     public function latestShipment(): HasOne
     {
-        return $this->hasOne(Shipment::class)->latestOfMany();
+        return $this->hasOne(Shipment::class)->latestOfMany('updated_at');
     }
 
     public function paymentLinks(): HasMany
@@ -440,5 +440,10 @@ class Order extends Model
     public function scopeVisibleInAccount($query)
     {
         return $query->where('payment_status', '!=', 'failed');
+    }
+
+    public function scopePaid($query)
+    {
+        return $query->where('payment_status', 'paid');
     }
 }

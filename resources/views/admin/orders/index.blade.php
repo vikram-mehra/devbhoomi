@@ -186,7 +186,17 @@
                             <td><span class="badge bg-{{ $statusClasses[$o->status] ?? 'secondary' }}">{{ \App\Models\Order::statusLabel($o->status) }}</span></td>
                             <td>
                                 @if($shipment)
-                                    <span class="badge bg-{{ $shipStatus === 'failed' ? 'danger' : ($shipStatus === 'delivered' ? 'success' : 'info') }}">{{ $shipment->statusLabel() }}</span>
+                                    @php
+                                        $shipBadge = match ((string) $shipStatus) {
+                                            'failed', 'cancelled' => 'danger',
+                                            'delivered' => 'success',
+                                            'out_for_delivery' => 'primary',
+                                            'in_transit', 'picked_up' => 'info',
+                                            'rto' => 'warning text-dark',
+                                            default => 'secondary',
+                                        };
+                                    @endphp
+                                    <span class="badge bg-{{ $shipBadge }}">{{ $shipment->statusLabel() }}</span>
                                 @else
                                     <span class="text-muted">—</span>
                                 @endif

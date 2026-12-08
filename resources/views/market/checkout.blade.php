@@ -316,9 +316,11 @@
                                     ? (float) $v->unitPrice()
                                     : null;
                                 $offerPct = (float) (($spendOffer['discount_percent'] ?? 0));
-                                $offerUnit = $offerPct > 0 ? round($unit * (1 - $offerPct / 100), 2) : $unit;
-                                $offerLine = round($offerUnit * $item->qty, 2);
-                                $offerSave = max(0, (int) round($line - $offerLine));
+                                $unitDisp = (int) round($unit);
+                                $offerUnit = $offerPct > 0 ? (int) round($unit * (1 - $offerPct / 100)) : $unitDisp;
+                                $offerLine = $offerUnit * (int) $item->qty;
+                                $lineDisp = $unitDisp * (int) $item->qty;
+                                $offerSave = max(0, $lineDisp - $offerLine);
                             @endphp
                             <li class="pro-checkout-line js-checkout-item-line"
                                 data-cart-id="{{ $item->id }}"
@@ -356,15 +358,15 @@
                                         </div>
                                         <div class="pro-checkout-line__price-wrap">
                                             @if($compareUnit)
-                                                <span class="text-muted text-decoration-line-through pro-checkout-line__compare js-checkout-line-compare" data-compare-unit="{{ $compareUnit }}">₹{{ number_format($compareUnit * $item->qty, 2) }}</span>
+                                                <span class="text-muted text-decoration-line-through pro-checkout-line__compare js-checkout-line-compare" data-compare-unit="{{ $compareUnit }}">₹{{ number_format($compareUnit * $item->qty, 0) }}</span>
                                             @endif
-                                            <span class="text-muted text-decoration-line-through small js-offer-line-compare" @if($offerPct <= 0) hidden @endif>₹{{ number_format($line, 2) }}</span>
-                                            <span class="pro-checkout-line__price js-checkout-line-price zm-sale-price-badge">₹{{ number_format($offerLine, 2) }}</span>
+                                            <span class="text-muted text-decoration-line-through small js-offer-line-compare" @if($offerPct <= 0) hidden @endif>₹{{ number_format($lineDisp, 0) }}</span>
+                                            <span class="pro-checkout-line__price js-checkout-line-price zm-sale-price-badge">₹{{ number_format($offerLine, 0) }}</span>
                                             <div class="pro-offer-unit js-offer-unit-wrap">
-                                                @if($offerPct > 0 && $offerUnit < $unit)
-                                                    <del>₹{{ number_format($unit, 2) }}</del><span class="is-offer">₹{{ number_format($offerUnit, 2) }}</span>
+                                                @if($offerPct > 0 && $offerUnit < $unitDisp)
+                                                    <del>₹{{ number_format($unitDisp, 0) }}</del><span class="is-offer">₹{{ number_format($offerUnit, 0) }}</span>
                                                 @else
-                                                    ₹{{ number_format($unit, 2) }}
+                                                    ₹{{ number_format($unitDisp, 0) }}
                                                 @endif
                                             </div>
                                             <div class="pro-spend-offer-badge js-offer-save-badge" @if($offerSave <= 0) hidden @endif><i class="bi bi-tag-fill"></i> ₹{{ $offerSave }} OFF</div>
@@ -703,7 +705,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (qtyEl) qtyEl.textContent = qty;
                 if (compareEl) {
                     var compareUnit = parseFloat(compareEl.getAttribute('data-compare-unit')) || 0;
-                    compareEl.textContent = formatMoney(compareUnit * qty);
+                    compareEl.textContent = '₹' + Math.round(compareUnit * qty).toLocaleString('en-IN');
                 }
                 if (typeof window.paintOfferPrices === 'function') {
                     window.paintOfferPrices(window.lastSpendPercent || 0);

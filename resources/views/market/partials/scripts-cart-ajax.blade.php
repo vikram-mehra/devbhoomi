@@ -139,25 +139,26 @@
                     var qty = qtyEl
                         ? (parseInt(qtyEl.value || qtyEl.textContent, 10) || 1)
                         : 1;
-                    var offerUnit = percent > 0 ? unit * (1 - percent / 100) : unit;
-                    var line = unit * qty;
+                    var unitDisp = Math.round(unit);
+                    var offerUnit = percent > 0 ? Math.round(unit * (1 - percent / 100)) : unitDisp;
+                    var line = unitDisp * qty;
                     var offerLine = offerUnit * qty;
-                    var save = Math.max(0, Math.round(line - offerLine));
+                    var save = Math.max(0, line - offerLine);
                     var totalEl = card.querySelector('.js-drawer-item-total, .js-checkout-line-price, .js-item-total');
                     var compareEl = card.querySelector('.js-offer-line-compare');
                     var unitWrap = card.querySelector('.js-offer-unit-wrap');
                     var badge = card.querySelector('.js-offer-save-badge');
                     if (compareEl) {
                         compareEl.hidden = !(percent > 0 && offerLine < line);
-                        compareEl.textContent = '₹' + line.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        compareEl.textContent = formatMoneyInt(line);
                     }
                     if (totalEl) {
-                        totalEl.textContent = '₹' + offerLine.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        totalEl.textContent = formatMoneyInt(offerLine);
                     }
                     if (unitWrap) {
-                        unitWrap.innerHTML = percent > 0 && offerUnit < unit
-                            ? '<del>₹' + unit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</del><span class="is-offer">₹' + offerUnit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span>'
-                            : '₹' + unit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        unitWrap.innerHTML = percent > 0 && offerUnit < unitDisp
+                            ? '<del>' + formatMoneyInt(unitDisp) + '</del><span class="is-offer">' + formatMoneyInt(offerUnit) + '</span>'
+                            : formatMoneyInt(unitDisp);
                     }
                     if (badge) {
                         badge.hidden = save <= 0;
@@ -972,7 +973,7 @@
                     }
                     if (compareEl) {
                         var compareUnit = parseFloat(compareEl.getAttribute('data-compare-unit')) || 0;
-                        compareEl.textContent = formatMoney(compareUnit * qty);
+                        compareEl.textContent = formatMoneyInt(compareUnit * qty);
                     }
                     if (typeof paintOfferPrices === 'function') {
                         paintOfferPrices(window.lastSpendPercent || 0);

@@ -77,7 +77,7 @@
                     var el = document.getElementById(pair[1]);
                     if (!row) return;
                     if (el) el.textContent = '-' + formatMoney(disc);
-                    setSpendDiscountRowVisible(row, offerOn);
+                    setSpendDiscountRowVisible(row, offerOn && disc > 0);
                 });
                 if (!offerOn) {
                     hideSpendOfferUi();

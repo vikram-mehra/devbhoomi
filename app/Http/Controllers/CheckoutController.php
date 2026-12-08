@@ -60,14 +60,17 @@ class CheckoutController extends Controller
         $promoCoupons = Coupon::query()
             ->public()
             ->activeValid()
+            ->orderByRaw('CASE WHEN min_cart IS NULL OR min_cart <= 0 THEN 1 ELSE 0 END')
+            ->orderBy('min_cart')
             ->orderByDesc('id')
-            ->limit(3)
+            ->limit(6)
             ->get();
 
         $razorpayConfigured = (bool) (config('services.razorpay.key') && config('services.razorpay.secret'));
 
         $couponDiscount = 0.0;
         $appliedCouponCode = null;
+        $appliedCoupon = null;
         $spendOfferService = app(\App\Services\CartSpendOfferService::class);
         $couponInput = old('coupon_code', session('checkout_coupon_code'));
         if ($couponInput) {
@@ -78,13 +81,14 @@ class CheckoutController extends Controller
                     'guest_key' => app(CouponService::class)->guestKey($user),
                 ]);
                 $couponDiscount = $resolved['discount'];
-                $appliedCouponCode = $resolved['coupon']->code;
+                $appliedCoupon = $resolved['coupon'];
+                $appliedCouponCode = $appliedCoupon->code;
             } catch (ValidationException $e) {
                 session()->forget('checkout_coupon_code');
             }
         }
 
-        $combinedOffer = $spendOfferService->combineWithCoupon($subtotal, $couponDiscount);
+        $combinedOffer = $spendOfferService->combineWithCoupon($subtotal, $couponDiscount, $appliedCoupon);
         $spendOffer = $combinedOffer['progress'];
         $spendDiscount = $combinedOffer['spend'];
         $couponDiscount = $combinedOffer['coupon'];
@@ -134,9 +138,9 @@ class CheckoutController extends Controller
             ], 422);
         }
 
-        $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, $resolved['discount']);
-        $discount = $combined['total'];
         $coupon = $resolved['coupon'];
+        $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, $resolved['discount'], $coupon);
+        $discount = $combined['total'];
         $total = $pricing->grandTotal($subtotalExclusive, $shippingCharge, $taxAmount, $discount);
 
         session(['checkout_coupon_code' => $coupon->code]);
@@ -400,7 +404,7 @@ class CheckoutController extends Controller
             }
         }
 
-        $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, $discount);
+        $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, $discount, $resolvedCoupon);
         $discount = $combined['total'];
 
         $grand = $pricing->grandTotal($subtotalExclusive, $shippingFinal, $taxAmount, $discount);
@@ -552,6 +556,7 @@ class CheckoutController extends Controller
         $couponError = null;
 
         $couponInput = $request->input('coupon_code', session('checkout_coupon_code'));
+        $quoteCoupon = null;
         if ($couponInput) {
             try {
                 $user = $request->user();
@@ -561,13 +566,14 @@ class CheckoutController extends Controller
                     'guest_key' => app(CouponService::class)->guestKey($user, $request->input('email'), $request->input('phone')),
                 ]);
                 $discount = $resolved['discount'];
+                $quoteCoupon = $resolved['coupon'];
             } catch (ValidationException $e) {
                 $discount = 0.0;
                 $couponError = collect($e->errors())->flatten()->first() ?: $e->getMessage();
             }
         }
 
-        $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, $discount);
+        $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, $discount, $quoteCoupon);
         $total = $pricing->grandTotal($subtotalExclusive, $shippingCharge, $taxAmount, $combined['total']);
 
         return response()->json([

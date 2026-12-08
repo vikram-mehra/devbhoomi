@@ -337,12 +337,11 @@ class ShippingService
         $totals = $this->totalsForSubtotal($subtotal, $pincode, $items);
 
         $spendOffer = app(CartSpendOfferService::class)->progress($totals['subtotal']);
-        $spendDiscount = (float) ($spendOffer['discount'] ?? 0);
 
         return [
             'subtotal' => $totals['subtotal'],
             'shipping_charge' => $totals['shipping_charge'],
-            'total' => max(0, round($totals['total'] - $spendDiscount, 2)),
+            'total' => $totals['total'],
             'is_free_shipping' => $totals['is_free_shipping'],
             'shipping_label' => $totals['shipping_label'],
             'weight_grams' => $totals['weight_grams'],
@@ -351,7 +350,7 @@ class ShippingService
             'shipping_discount_percent' => $totals['shipping_discount_percent'],
             'shipping_discount_amount' => $totals['shipping_discount_amount'],
             'spend_offer' => $spendOffer,
-            'spend_discount' => $spendDiscount,
+            'spend_discount' => 0.0,
         ];
     }
 }

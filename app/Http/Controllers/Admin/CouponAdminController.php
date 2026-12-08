@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Coupon;
 use App\Models\CouponUsage;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Services\CouponService;
 use App\Support\MenuItemTree;
 use Illuminate\Http\Request;
@@ -56,8 +57,10 @@ class CouponAdminController extends Controller
 
         $products = Product::query()->orderBy('name')->limit(500)->get(['id', 'name']);
         $menuOptions = MenuItemTree::selectOptions(false);
+        $trackerEnabled = app(\App\Services\CartSpendOfferService::class)->isEnabled();
+        $trackerHeading = app(\App\Services\CartSpendOfferService::class)->heading();
 
-        return view('admin.coupons', compact('coupons', 'products', 'menuOptions', 'q', 'status'));
+        return view('admin.coupons', compact('coupons', 'products', 'menuOptions', 'q', 'status', 'trackerEnabled', 'trackerHeading'));
     }
 
     public function show(Coupon $coupon)
@@ -86,6 +89,20 @@ class CouponAdminController extends Controller
             ->get();
 
         return view('admin.coupon-show', compact('coupon', 'usages', 'perCustomer'));
+    }
+
+    public function updateTrackerSettings(Request $request)
+    {
+        $data = $request->validate([
+            'enabled' => 'nullable|boolean',
+            'heading' => 'nullable|string|max:120',
+        ]);
+
+        Setting::setValue(\App\Services\CartSpendOfferService::SETTING_ENABLED, $request->boolean('enabled') ? '1' : '0');
+        Setting::setValue(\App\Services\CartSpendOfferService::SETTING_HEADING, trim((string) ($data['heading'] ?? '')));
+        \App\Services\CartSpendOfferService::clearCache();
+
+        return back()->with('status', __('Buy More, Save More bar settings saved.'));
     }
 
     public function store(Request $request)

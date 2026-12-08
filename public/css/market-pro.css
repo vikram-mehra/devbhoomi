@@ -8939,42 +8939,79 @@ body.cb-market-pro .bi {
   font-size: 0.78rem;
   line-height: 1.2;
 }
-.cb-market-pro .pro-checkout-coupon-chip {
-  border: 2px dashed #d4d4d8;
-  border-radius: 10px;
-  padding: 0.75rem 0.85rem;
-  background: #fafafa;
+.cb-market-pro .pro-checkout-promo {
+  margin: 0 0 0.85rem;
 }
-.cb-market-pro .pro-checkout-coupon-chip__title {
-  font-size: 0.7rem;
+.cb-market-pro .pro-checkout-promo__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+}
+.cb-market-pro .pro-checkout-promo__hint {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #94a3b8;
+}
+.cb-market-pro .pro-checkout-promo__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+.cb-market-pro .pro-checkout-promo-chip {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.28rem 0.4rem;
+  max-width: 100%;
+  padding: 0.32rem 0.55rem;
+  border: 1px dashed #9dc2a8;
+  border-radius: 999px;
+  background: #f4faf6;
+  color: inherit;
+  cursor: pointer;
+  line-height: 1.15;
+  text-align: left;
+}
+.cb-market-pro .pro-checkout-promo-chip:hover,
+.cb-market-pro .pro-checkout-promo-chip.is-applied {
+  border-color: var(--pro-checkout-accent, #2f6b45);
+  background: #e8f5ec;
+}
+.cb-market-pro .pro-checkout-promo-chip__code {
+  font-size: 0.72rem;
   font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #14532d;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+}
+.cb-market-pro .pro-checkout-promo-chip__deal {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #166534;
+}
+.cb-market-pro .pro-checkout-promo-chip__min {
+  font-size: 0.62rem;
+  font-weight: 600;
   color: #64748b;
 }
-.cb-market-pro .pro-checkout-coupon-chip__code {
-  font-size: 0.95rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 0.25rem 0;
+.cb-market-pro .pro-checkout-promo__msg {
+  margin: 0.3rem 0 0;
+  font-size: 0.72rem;
+  min-height: 0;
 }
-.cb-market-pro .pro-checkout-coupon-chip__copy {
-  padding: 0;
-  border: none;
-  background: none;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--pro-checkout-accent);
-  cursor: pointer;
-  text-decoration: underline;
-}
-.cb-market-pro .pro-checkout-coupon-chip__copy:hover {
-  color: var(--pro-checkout-accent-hover);
+.cb-market-pro .pro-checkout-promo__msg[hidden] {
+  display: none !important;
 }
 .cb-market-pro .pro-checkout-coupon-row {
-  margin-top: 0.35rem;
+  margin-top: 0;
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: stretch;
 }
 .cb-market-pro .pro-checkout-coupon-row__input {

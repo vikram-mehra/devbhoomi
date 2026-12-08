@@ -271,7 +271,7 @@ input.js-cart-qty-input {
                             <span class="text-muted">{{ __('Subtotal') }}</span>
                             <span id="cartSubtotal" class="fw-semibold text-dark">₹{{ number_format($subtotal, 0) }}</span>
                         </div>
-                        <div class="d-flex justify-content-between align-items-center mb-3 @if(empty($spend_offer['enabled']) || empty($spend_offer['tiers'])) d-none @endif" id="cartSpendDiscountRow" @if(empty($spend_offer['enabled']) || empty($spend_offer['tiers'])) hidden @endif>
+                        <div class="d-flex justify-content-between align-items-center mb-3 @if(($spend_discount ?? 0) <= 0) d-none @endif" id="cartSpendDiscountRow" @if(($spend_discount ?? 0) <= 0) hidden @endif>
                             <span class="text-muted">{{ __('Cart offer') }}</span>
                             <span id="cartSpendDiscount" class="fw-semibold text-success">-₹{{ number_format((float) ($spend_discount ?? 0), 0) }}</span>
                         </div>

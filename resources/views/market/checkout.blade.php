@@ -381,38 +381,45 @@
                 <div class="pro-checkout-card">
                     <h3 class="pro-checkout-card__subtitle mb-3">{{ __('Billing summary') }}</h3>
 
-                    @if($promoCoupons->isNotEmpty())
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="small fw-semibold text-secondary">{{ __('Promo code') }}</span>
+                    <div class="pro-checkout-promo">
+                        <div class="pro-checkout-promo__head">
+                            <span>{{ __('Promo code') }}</span>
+                            @if($promoCoupons->isNotEmpty())
+                                <span class="pro-checkout-promo__hint">{{ __('Tap a code to apply') }}</span>
+                            @endif
                         </div>
-                        <div class="row g-2 mb-4">
-                            @foreach($promoCoupons as $c)
-                                <div class="col-md-6">
-                                    <div class="pro-checkout-coupon-chip">
-                                        <div class="pro-checkout-coupon-chip__title">{{ __('Special offer') }}</div>
-                                        <div class="pro-checkout-coupon-chip__code">#{{ $c->code }}</div>
-                                        <button type="button" class="pro-checkout-coupon-chip__copy js-copy-coupon" data-code="{{ $c->code }}">{{ __('Copy code') }}</button>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
-
-                    <label class="pro-checkout-field-label">{{ __('Enter coupon code') }}</label>
-                    <div class="pro-checkout-coupon-row">
-                        <input type="text" name="coupon_code" id="checkoutCouponInput" class="pro-checkout-input pro-checkout-coupon-row__input" placeholder="{{ __('Enter coupon code here…') }}" value="{{ old('coupon_code', $appliedCouponCode ?? '') }}">
-                        <button type="button" class="btn btn-outline-primary pro-checkout-coupon-row__btn js-checkout-apply-coupon{{ $hasAppliedCoupon ? ' d-none' : '' }}" id="checkoutApplyCoupon" @if($hasAppliedCoupon) hidden @endif>{{ __('Apply') }}</button>
-                        <button type="button" class="btn btn-outline-danger pro-checkout-coupon-row__btn js-checkout-remove-coupon{{ $hasAppliedCoupon ? '' : ' d-none' }}" id="checkoutRemoveCoupon" @unless($hasAppliedCoupon) hidden @endunless>{{ __('Remove') }}</button>
-                    </div>
-                    <p id="checkoutCouponMsg" class="small mt-2 mb-1 {{ $errors->has('coupon_code') ? 'text-danger' : ($appliedCouponCode ? 'text-success' : 'text-muted') }}">
-                        @if($errors->has('coupon_code'))
-                            {{ $errors->first('coupon_code') }}
-                        @elseif($appliedCouponCode)
-                            {{ __('Coupon :code applied.', ['code' => $appliedCouponCode]) }}
-                        @else
-                            {{ __('Click Apply to see your discount.') }}
+                        @if($promoCoupons->isNotEmpty())
+                            <div class="pro-checkout-promo__chips">
+                                @foreach($promoCoupons as $c)
+                                    @php
+                                        $chipMin = (float) ($c->min_cart ?? 0);
+                                        $chipDeal = $c->type === 'percent'
+                                            ? rtrim(rtrim(number_format((float) $c->value, 2), '0'), '.').'% '.__('off')
+                                            : '₹'.number_format((float) $c->value, 0).' '.__('off');
+                                    @endphp
+                                    <button type="button" class="pro-checkout-promo-chip js-pick-coupon{{ strcasecmp((string) ($appliedCouponCode ?? ''), (string) $c->code) === 0 ? ' is-applied' : '' }}" data-code="{{ $c->code }}">
+                                        <span class="pro-checkout-promo-chip__code">{{ $c->code }}</span>
+                                        <span class="pro-checkout-promo-chip__deal">{{ $chipDeal }}</span>
+                                        @if($chipMin > 0)
+                                            <span class="pro-checkout-promo-chip__min">{{ __('Min ₹:amount', ['amount' => number_format($chipMin, 0)]) }}</span>
+                                        @endif
+                                    </button>
+                                @endforeach
+                            </div>
                         @endif
-                    </p>
+                        <div class="pro-checkout-coupon-row">
+                            <input type="text" name="coupon_code" id="checkoutCouponInput" class="pro-checkout-input pro-checkout-coupon-row__input" placeholder="{{ __('Enter code') }}" value="{{ old('coupon_code', $appliedCouponCode ?? '') }}" autocomplete="off" spellcheck="false">
+                            <button type="button" class="btn btn-outline-primary pro-checkout-coupon-row__btn js-checkout-apply-coupon{{ $hasAppliedCoupon ? ' d-none' : '' }}" id="checkoutApplyCoupon" @if($hasAppliedCoupon) hidden @endif>{{ __('Apply') }}</button>
+                            <button type="button" class="btn btn-outline-danger pro-checkout-coupon-row__btn js-checkout-remove-coupon{{ $hasAppliedCoupon ? '' : ' d-none' }}" id="checkoutRemoveCoupon" @unless($hasAppliedCoupon) hidden @endunless>{{ __('Remove') }}</button>
+                        </div>
+                        <p id="checkoutCouponMsg" class="pro-checkout-promo__msg {{ $errors->has('coupon_code') ? 'text-danger' : ($appliedCouponCode ? 'text-success' : 'text-muted') }}" @if(! $errors->has('coupon_code') && ! $appliedCouponCode) hidden @endif>
+                            @if($errors->has('coupon_code'))
+                                {{ $errors->first('coupon_code') }}
+                            @elseif($appliedCouponCode)
+                                {{ __('Coupon :code applied.', ['code' => $appliedCouponCode]) }}
+                            @endif
+                        </p>
+                    </div>
 
                     <div class="pro-checkout-totals" id="checkoutTotals"
                          data-subtotal="{{ $subtotal }}"
@@ -439,7 +446,7 @@
                         <!-- <div class="small text-muted mb-2" id="checkoutShippingHint" @if(($cartWeightGrams ?? 0) <= 0) hidden @endif>
                             {{ __('Cart weight :grams g · charged per 500 g slab for your pincode.', ['grams' => (int) round($cartWeightGrams ?? 0)]) }}
                         </div> -->
-                        <div class="pro-checkout-totals__row @if(empty($spendOffer['enabled']) || empty($spendOffer['tiers'])) d-none @endif" id="checkoutSpendRow" @if(empty($spendOffer['enabled']) || empty($spendOffer['tiers'])) hidden @endif>
+                        <div class="pro-checkout-totals__row @if($spendDiscount <= 0) d-none @endif" id="checkoutSpendRow" @if($spendDiscount <= 0) hidden @endif>
                             <span>{{ __('Cart offer') }}</span>
                             <span class="pro-checkout-accent-text text-success" id="checkoutSpendDiscount">-₹{{ number_format($spendDiscount, 0) }}</span>
                         </div>
@@ -550,6 +557,13 @@ document.addEventListener('DOMContentLoaded', function () {
         return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
     }
 
+    function setCouponMsg(text, kind) {
+        if (!couponMsg) return;
+        couponMsg.hidden = !text;
+        couponMsg.textContent = text || '';
+        couponMsg.className = 'pro-checkout-promo__msg' + (kind ? ' text-' + kind : '');
+    }
+
     function updateShippingDisplay(charge, label) {
         if (!shippingEl) {
             return;
@@ -654,11 +668,9 @@ document.addEventListener('DOMContentLoaded', function () {
             updateTotals(res.data.discount, res.data.tax, res.data.shipping_charge, res.data.shipping_label, res.data.spend_discount, res.data.spend_offer);
             if (couponApplied && couponMsg) {
                 if (res.data.coupon_error) {
-                    couponMsg.textContent = res.data.coupon_error;
-                    couponMsg.className = 'small mt-2 mb-1 text-danger';
+                    setCouponMsg(res.data.coupon_error, 'danger');
                 } else if (parseFloat(res.data.discount) > 0 && couponInput && couponInput.value.trim()) {
-                    couponMsg.textContent = 'Coupon ' + couponInput.value.trim().toUpperCase() + ' applied.';
-                    couponMsg.className = 'small mt-2 mb-1 text-success';
+                    setCouponMsg('Coupon ' + couponInput.value.trim().toUpperCase() + ' applied.', 'success');
                 }
             }
             var hint = document.getElementById('checkoutShippingHint');
@@ -773,8 +785,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function applyCouponCode() {
         var code = couponInput.value.trim();
         if (!code) {
-            couponMsg.textContent = MSG_EMPTY;
-            couponMsg.className = 'small mt-2 mb-1 text-danger';
+            setCouponMsg(MSG_EMPTY, 'danger');
             updateTotals(0);
             setCouponApplied(false);
             return Promise.resolve(false);
@@ -803,23 +814,22 @@ document.addEventListener('DOMContentLoaded', function () {
         .then(function (res) {
             applyBtn.disabled = false;
             if (!res.ok) {
-                couponMsg.textContent = res.data.message || MSG_INVALID;
-                couponMsg.className = 'small mt-2 mb-1 text-danger';
+                setCouponMsg(res.data.message || MSG_INVALID, 'danger');
                 updateTotals(0);
                 setCouponApplied(false);
+                markPickedCoupon('');
                 return false;
             }
             couponInput.value = res.data.code || code;
-            couponMsg.textContent = res.data.message || MSG_INVALID;
-            couponMsg.className = 'small mt-2 mb-1 text-success';
+            setCouponMsg(res.data.message || ('Coupon ' + (res.data.code || code) + ' applied.'), 'success');
             updateTotals(res.data.discount, res.data.tax, res.data.shipping_charge, res.data.shipping_label, res.data.spend_discount, res.data.spend_offer);
             setCouponApplied(true);
+            markPickedCoupon(res.data.code || code);
             return true;
         })
         .catch(function () {
             applyBtn.disabled = false;
-            couponMsg.textContent = MSG_ERROR;
-            couponMsg.className = 'small mt-2 mb-1 text-danger';
+            setCouponMsg(MSG_ERROR, 'danger');
             return false;
         });
     }
@@ -827,10 +837,10 @@ document.addEventListener('DOMContentLoaded', function () {
     function removeCouponCode() {
         if (!removeUrl) {
             couponInput.value = '';
-            couponMsg.textContent = MSG_HELP;
-            couponMsg.className = 'small mt-2 mb-1 text-muted';
+            setCouponMsg('', '');
             updateTotals(0);
             setCouponApplied(false);
+            markPickedCoupon('');
             return Promise.resolve(true);
         }
 
@@ -859,15 +869,14 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             applyBtn.disabled = false;
             if (!res.ok) {
-                couponMsg.textContent = res.data.message || MSG_ERROR;
-                couponMsg.className = 'small mt-2 mb-1 text-danger';
+                setCouponMsg(res.data.message || MSG_ERROR, 'danger');
                 return false;
             }
             couponInput.value = '';
-            couponMsg.textContent = res.data.message || MSG_REMOVED;
-            couponMsg.className = 'small mt-2 mb-1 text-muted';
+            setCouponMsg(res.data.message || MSG_REMOVED, 'muted');
             updateTotals(0, res.data.tax, res.data.shipping_charge, res.data.shipping_label, res.data.spend_discount, res.data.spend_offer);
             setCouponApplied(false);
+            markPickedCoupon('');
             return true;
         })
         .catch(function () {
@@ -875,8 +884,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 removeBtn.disabled = false;
             }
             applyBtn.disabled = false;
-            couponMsg.textContent = MSG_ERROR;
-            couponMsg.className = 'small mt-2 mb-1 text-danger';
+            setCouponMsg(MSG_ERROR, 'danger');
             return false;
         });
     }
@@ -900,19 +908,23 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    document.querySelectorAll('.js-copy-coupon').forEach(function (btn) {
+    function markPickedCoupon(code) {
+        document.querySelectorAll('.js-pick-coupon').forEach(function (chip) {
+            chip.classList.toggle('is-applied', (chip.getAttribute('data-code') || '').toUpperCase() === String(code || '').toUpperCase());
+        });
+    }
+
+    document.querySelectorAll('.js-pick-coupon').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
             var code = btn.getAttribute('data-code') || '';
-            if (!code) {
+            if (!code || !couponInput) {
                 return;
             }
             couponInput.value = code;
-            var label = btn.textContent;
-            var copied = copyText(code);
-            btn.textContent = copied ? MSG_COPIED : MSG_FILLED;
-            setTimeout(function () { btn.textContent = label; }, copied ? 1600 : 1800);
+            markPickedCoupon(code);
+            applyCouponCode();
         });
     });
     // Checkout Address, Pincode Autofill, Email & Phone Validation

@@ -18,10 +18,8 @@ class CartController extends Controller
         $items = $cart->query()->get();
         $summary = $shipping->totalsForCart($items, $pricing, $this->estimatePincode());
         $spendOffer = app(\App\Services\CartSpendOfferService::class)->progress($summary['subtotal']);
-        $spendDiscount = (float) ($spendOffer['discount'] ?? 0);
         $summary['spend_offer'] = $spendOffer;
-        $summary['spend_discount'] = $spendDiscount;
-        $summary['total'] = max(0, round($summary['total'] - $spendDiscount, 2));
+        $summary['spend_discount'] = 0.0;
 
         return view('market.cart', compact('items') + $summary);
     }

@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\CartSpendTier;
+use App\Models\Coupon;
 use App\Models\Setting;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -19,11 +19,10 @@ class CartSpendOfferService
     public function progress(float $subtotal): array
     {
         $subtotal = max(0.0, round($subtotal, 2));
-        $enabled = $this->isEnabled() && $this->activeTiers()->isNotEmpty();
-        $tiers = $enabled ? $this->activeTiers() : collect();
+        $coupons = $this->isEnabled() ? $this->trackerCoupons() : collect();
 
         $empty = [
-            'enabled' => $enabled && $tiers->isNotEmpty(),
+            'enabled' => false,
             'heading' => $this->heading(),
             'subtotal' => $subtotal,
             'remaining' => 0.0,
@@ -35,39 +34,38 @@ class CartSpendOfferService
             'tiers' => [],
         ];
 
-        if (! $enabled || $tiers->isEmpty()) {
+        if ($coupons->isEmpty()) {
             return $empty;
         }
 
         $unlocked = null;
         $next = null;
-        foreach ($tiers as $tier) {
-            if ($subtotal + 0.0001 >= (float) $tier->min_amount) {
-                $unlocked = $tier;
+        foreach ($coupons as $coupon) {
+            $min = (float) $coupon->min_cart;
+            if ($subtotal + 0.0001 >= $min) {
+                $unlocked = $coupon;
             } elseif ($next === null) {
-                $next = $tier;
+                $next = $coupon;
             }
         }
 
-        $discountPercent = $unlocked ? (float) $unlocked->discount_percent : 0.0;
-        $discount = $discountPercent > 0 ? round($subtotal * ($discountPercent / 100), 2) : 0.0;
-
-        $remaining = $next ? max(0.0, round((float) $next->min_amount - $subtotal, 2)) : 0.0;
+        $remaining = $next ? max(0.0, round((float) $next->min_cart - $subtotal, 2)) : 0.0;
         $headline = $this->headline($next, $remaining, $unlocked);
         $unlockedLabel = $unlocked
-            ? __('Yeahh! :percent% Discount unlocked!', ['percent' => $this->prettyPercent($unlocked->discount_percent)])
+            ? __('Yeahh! :offer unlocked! Apply the coupon at checkout.', ['offer' => $this->offerPhrase($unlocked)])
             : '';
 
-        $tierCount = max(1, $tiers->count());
-        $tierPayload = $tiers->values()->map(function (CartSpendTier $tier, int $index) use ($subtotal, $tierCount) {
-            $min = (float) $tier->min_amount;
+        $tierCount = max(1, $coupons->count());
+        $tierPayload = $coupons->values()->map(function (Coupon $coupon, int $index) use ($subtotal, $tierCount) {
+            $min = (float) $coupon->min_cart;
 
             return [
-                'id' => $tier->id,
+                'id' => $coupon->id,
+                'code' => $coupon->code,
                 'min_amount' => $min,
-                'discount_percent' => (float) $tier->discount_percent,
+                'discount_percent' => $coupon->type === 'percent' ? (float) $coupon->value : 0.0,
                 'unlocked' => $subtotal + 0.0001 >= $min,
-                'label' => $this->prettyPercent($tier->discount_percent).'% '.__('OFF'),
+                'label' => $this->tierLabel($coupon),
                 'shop_label' => __('Shop ₹:amount', ['amount' => $this->rupeeInt($min)]),
                 'position_percent' => $this->tickPosition($index, $tierCount),
             ];
@@ -80,8 +78,8 @@ class CartSpendOfferService
             'remaining' => $remaining,
             'headline' => $headline,
             'unlocked_label' => $unlockedLabel,
-            'discount' => $discount,
-            'discount_percent' => $discountPercent,
+            'discount' => 0.0,
+            'discount_percent' => 0.0,
             'progress_percent' => $this->fillPercent($subtotal, $tierPayload, $unlocked, $next),
             'tiers' => $tierPayload,
         ];
@@ -89,22 +87,24 @@ class CartSpendOfferService
 
     public function discountFor(float $subtotal): float
     {
-        return (float) $this->progress($subtotal)['discount'];
+        return 0.0;
     }
 
     /**
      * @return array{spend: float, coupon: float, total: float, progress: array<string, mixed>}
      */
-    public function combineWithCoupon(float $subtotal, float $couponDiscount): array
+    public function combineWithCoupon(float $subtotal, float $couponDiscount, ?Coupon $coupon = null): array
     {
         $progress = $this->progress($subtotal);
-        $spend = (float) $progress['discount'];
-        $coupon = max(0.0, round($couponDiscount, 2));
+        $couponAmt = max(0.0, round($couponDiscount, 2));
+        if ($coupon && $coupon->type === 'percent' && $couponAmt > 0) {
+            $progress['discount_percent'] = (float) $coupon->value;
+        }
 
         return [
-            'spend' => $spend,
-            'coupon' => $coupon,
-            'total' => round(min($subtotal, $spend + $coupon), 2),
+            'spend' => 0.0,
+            'coupon' => $couponAmt,
+            'total' => $couponAmt,
             'progress' => $progress,
         ];
     }
@@ -122,37 +122,71 @@ class CartSpendOfferService
     }
 
     /**
-     * @return Collection<int, CartSpendTier>
+     * Public coupons with a minimum order amount power the progress tracker.
+     *
+     * @return Collection<int, Coupon>
      */
-    public function activeTiers(): Collection
+    public function trackerCoupons(): Collection
     {
-        return Cache::remember('cart_spend_tiers.active', 300, function () {
-            return CartSpendTier::query()->active()->ordered()->get();
+        return Cache::remember('cart_spend_offer.coupons', 300, function () {
+            $coupons = Coupon::query()
+                ->public()
+                ->activeValid()
+                ->where('min_cart', '>', 0)
+                ->where('first_order_only', false)
+                ->with(['products:id', 'menuItems:id'])
+                ->orderBy('min_cart')
+                ->orderByDesc('value')
+                ->orderBy('id')
+                ->get()
+                ->filter(fn (Coupon $coupon) => ! $coupon->hasProductRestrictions())
+                ->unique(fn (Coupon $coupon) => number_format((float) $coupon->min_cart, 2, '.', ''))
+                ->values();
+
+            return $coupons;
         });
     }
 
     public static function clearCache(): void
     {
-        Cache::forget('cart_spend_tiers.active');
+        Cache::forget('cart_spend_offer.coupons');
     }
 
-    protected function headline(?CartSpendTier $next, float $remaining, ?CartSpendTier $unlocked): string
+    protected function headline(?Coupon $next, float $remaining, ?Coupon $unlocked): string
     {
         if ($next) {
-            return __('Add items worth ₹:remaining more to reach ₹:target and get :percent% off', [
+            return __('Add items worth ₹:remaining more to reach ₹:target and get :offer', [
                 'remaining' => $this->rupeeInt($remaining),
-                'target' => $this->rupeeInt((float) $next->min_amount),
-                'percent' => $this->prettyPercent($next->discount_percent),
+                'target' => $this->rupeeInt((float) $next->min_cart),
+                'offer' => $this->offerPhrase($next),
             ]);
         }
 
         if ($unlocked) {
-            return __('Highest offer unlocked — :percent% off on your cart', [
-                'percent' => $this->prettyPercent($unlocked->discount_percent),
+            return __('Highest offer unlocked — :offer. Apply the coupon at checkout.', [
+                'offer' => $this->offerPhrase($unlocked),
             ]);
         }
 
         return '';
+    }
+
+    protected function offerPhrase(Coupon $coupon): string
+    {
+        if ($coupon->type === 'percent') {
+            return $this->prettyPercent($coupon->value).'% '.__('off');
+        }
+
+        return '₹'.$this->rupeeInt((float) $coupon->value).' '.__('off');
+    }
+
+    protected function tierLabel(Coupon $coupon): string
+    {
+        if ($coupon->type === 'percent') {
+            return $this->prettyPercent($coupon->value).'% '.__('OFF');
+        }
+
+        return '₹'.$this->rupeeInt((float) $coupon->value).' '.__('OFF');
     }
 
     protected function prettyPercent($value): string
@@ -165,10 +199,6 @@ class CartSpendOfferService
         return number_format((int) round($amount), 0);
     }
 
-    /**
-     * Tick sits inset from the rail ends so a line shows before the first
-     * checkbox and after the last.
-     */
     protected function tickPosition(int $index, int $count, int $inset = 8): int
     {
         if ($count <= 1) {
@@ -179,8 +209,6 @@ class CartSpendOfferService
     }
 
     /**
-     * Fill reaches a checkbox only after cart subtotal meets that tier.
-     *
      * @param  array<int, array<string, mixed>>  $tiers
      */
     protected function fillPercent(float $subtotal, array $tiers, $unlocked, $next): int

@@ -23,7 +23,7 @@
                 <span>{{ __('Subtotal') }}</span>
                 <span id="drawerCartSubtotal">₹{{ number_format($layoutCartSubtotal ?? 0, 0) }}</span>
             </div>
-            <div class="d-flex justify-content-between text-success mb-2 small @if(empty($layoutSpendOffer['enabled']) || empty($layoutSpendOffer['tiers'])) d-none @endif" id="drawerSpendDiscountRow" @if(empty($layoutSpendOffer['enabled']) || empty($layoutSpendOffer['tiers'])) hidden @endif>
+            <div class="d-flex justify-content-between text-success mb-2 small @if(($layoutSpendOffer['discount'] ?? 0) <= 0) d-none @endif" id="drawerSpendDiscountRow" @if(($layoutSpendOffer['discount'] ?? 0) <= 0) hidden @endif>
                 <span>{{ __('Cart offer') }}</span>
                 <span id="drawerSpendDiscount">-₹{{ number_format((float) ($layoutSpendOffer['discount'] ?? 0), 0) }}</span>
             </div>

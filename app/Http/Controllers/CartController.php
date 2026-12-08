@@ -17,6 +17,11 @@ class CartController extends Controller
     {
         $items = $cart->query()->get();
         $summary = $shipping->totalsForCart($items, $pricing, $this->estimatePincode());
+        $spendOffer = app(\App\Services\CartSpendOfferService::class)->progress($summary['subtotal']);
+        $spendDiscount = (float) ($spendOffer['discount'] ?? 0);
+        $summary['spend_offer'] = $spendOffer;
+        $summary['spend_discount'] = $spendDiscount;
+        $summary['total'] = max(0, round($summary['total'] - $spendDiscount, 2));
 
         return view('market.cart', compact('items') + $summary);
     }
@@ -95,8 +100,10 @@ class CartController extends Controller
         if ($request->wantsJson()) {
             $items = $cart->query()->get();
             $cartItem = $items->firstWhere('product_variant_id', (int) $request->product_variant_id);
+            $totals = $shipping->apiResponse($pricing->inclusiveSubtotal($items), $this->estimatePincode(), $items);
             $html = view('market.partials.cart-drawer-items', [
                 'layoutCartItems' => $items,
+                'layoutSpendOffer' => $totals['spend_offer'] ?? [],
             ])->render();
 
             return response()->json([
@@ -105,7 +112,7 @@ class CartController extends Controller
                 'cart_item_id' => $cartItem?->id,
                 'qty' => $cartItem?->qty ?? $qty,
                 'html' => $html,
-                'totals' => $shipping->apiResponse($pricing->inclusiveSubtotal($items), $this->estimatePincode(), $items),
+                'totals' => $totals,
                 'items' => $items->map(fn ($it) => [
                     'id' => $it->id,
                     'product_variant_id' => $it->product_variant_id,
@@ -156,14 +163,16 @@ class CartController extends Controller
 
         if ($request->wantsJson()) {
             $items = $cart->query()->get();
+            $totals = $shipping->apiResponse($pricing->inclusiveSubtotal($items), $this->estimatePincode(), $items);
             $html = view('market.partials.cart-drawer-items', [
                 'layoutCartItems' => $items,
+                'layoutSpendOffer' => $totals['spend_offer'] ?? [],
             ])->render();
 
             return response()->json([
                 'success' => true,
                 'html' => $html,
-                'totals' => $shipping->apiResponse($pricing->inclusiveSubtotal($items), $this->estimatePincode(), $items),
+                'totals' => $totals,
                 'items' => $items->map(fn ($it) => [
                     'id' => $it->id,
                     'product_variant_id' => $it->product_variant_id,
@@ -193,14 +202,16 @@ class CartController extends Controller
 
         if ($request->wantsJson()) {
             $items = $cart->query()->get();
+            $totals = $shipping->apiResponse($pricing->inclusiveSubtotal($items), $this->estimatePincode(), $items);
             $html = view('market.partials.cart-drawer-items', [
                 'layoutCartItems' => $items,
+                'layoutSpendOffer' => $totals['spend_offer'] ?? [],
             ])->render();
 
             return response()->json([
                 'success' => true,
                 'html' => $html,
-                'totals' => $shipping->apiResponse($pricing->inclusiveSubtotal($items), $this->estimatePincode(), $items),
+                'totals' => $totals,
                 'items' => $items->map(fn ($it) => [
                     'id' => $it->id,
                     'product_variant_id' => $it->product_variant_id,

@@ -10,6 +10,9 @@
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{ __('Close') }}"></button>
     </div>
     <div class="offcanvas-body d-flex flex-column">
+        <div id="drawerSpendOfferWrap" @if(($layoutCartCount ?? 0) === 0) style="display:none;" @endif>
+            @include('market.partials.cart-spend-progress', ['spendOffer' => $layoutSpendOffer ?? []])
+        </div>
         <div class="flex-grow-1 overflow-y-auto pe-1" id="drawerCartItemsList">
             @include('market.partials.cart-drawer-items')
         </div>
@@ -19,6 +22,10 @@
             <div class="d-flex justify-content-between text-muted mb-2 small">
                 <span>{{ __('Subtotal') }}</span>
                 <span id="drawerCartSubtotal">₹{{ number_format($layoutCartSubtotal ?? 0, 2) }}</span>
+            </div>
+            <div class="d-flex justify-content-between text-success mb-2 small" id="drawerSpendDiscountRow" @if(($layoutSpendOffer['discount'] ?? 0) <= 0) style="display:none;" @endif>
+                <span>{{ __('Cart offer') }}</span>
+                <span id="drawerSpendDiscount">-₹{{ number_format((float) ($layoutSpendOffer['discount'] ?? 0), 2) }}</span>
             </div>
             <div class="d-flex justify-content-between text-muted mb-2 small">
                 <span>{{ __('Shipping Charge') }}</span>

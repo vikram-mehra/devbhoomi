@@ -101,11 +101,13 @@
 @php
     $taxDisplay = (float) ($taxAmount ?? 0);
     $couponDiscount = (float) ($couponDiscount ?? 0);
+    $spendDiscount = (float) ($spendDiscount ?? 0);
+    $offerDiscountTotal = (float) ($offerDiscountTotal ?? ($couponDiscount + $spendDiscount));
     $shippingDisplay = (float) ($shippingCharge ?? 0);
     $shippingOriginal = (float) ($shippingOriginal ?? $shippingDisplay);
     $shippingDiscountPercent = (float) ($shippingDiscountPercent ?? 0);
     $shippingDiscountAmount = (float) ($shippingDiscountAmount ?? 0);
-    $estTotal = max(0, $subtotal + $shippingDisplay - $couponDiscount);
+    $estTotal = max(0, $subtotal + $shippingDisplay - $offerDiscountTotal);
     $hasAppliedCoupon = $couponDiscount > 0 && ! empty($appliedCouponCode);
     $showNewAddressForm = true;
 @endphp
@@ -293,6 +295,7 @@
 
             <div class="col-lg-5">
                 <div class="pro-checkout-card pro-checkout-card--sticky mb-4">
+                    @include('market.partials.cart-spend-progress', ['spendOffer' => $spendOffer ?? []])
                     <h2 class="pro-checkout-card__title mb-1">{{ __('Summary order') }}</h2>
                     <p class="small text-muted mb-4">{{ __('Review items before placing your order.') }}</p>
 
@@ -310,6 +313,10 @@
                                 $compareUnit = ($p->flashSale && (float) $v->unitPrice() > $unit)
                                     ? (float) $v->unitPrice()
                                     : null;
+                                $offerPct = (float) (($spendOffer['discount_percent'] ?? 0));
+                                $offerUnit = $offerPct > 0 ? round($unit * (1 - $offerPct / 100), 2) : $unit;
+                                $offerLine = round($offerUnit * $item->qty, 2);
+                                $offerSave = max(0, (int) round($line - $offerLine));
                             @endphp
                             <li class="pro-checkout-line js-checkout-item-line"
                                 data-cart-id="{{ $item->id }}"
@@ -349,7 +356,16 @@
                                             @if($compareUnit)
                                                 <span class="text-muted text-decoration-line-through pro-checkout-line__compare js-checkout-line-compare" data-compare-unit="{{ $compareUnit }}">₹{{ number_format($compareUnit * $item->qty, 2) }}</span>
                                             @endif
-                                            <span class="pro-checkout-line__price js-checkout-line-price zm-sale-price-badge">₹{{ number_format($line, 2) }}</span>
+                                            <span class="text-muted text-decoration-line-through small js-offer-line-compare" @if($offerPct <= 0) hidden @endif>₹{{ number_format($line, 2) }}</span>
+                                            <span class="pro-checkout-line__price js-checkout-line-price zm-sale-price-badge">₹{{ number_format($offerLine, 2) }}</span>
+                                            <div class="pro-offer-unit js-offer-unit-wrap">
+                                                @if($offerPct > 0 && $offerUnit < $unit)
+                                                    <del>₹{{ number_format($unit, 2) }}</del><span class="is-offer">₹{{ number_format($offerUnit, 2) }}</span>
+                                                @else
+                                                    ₹{{ number_format($unit, 2) }}
+                                                @endif
+                                            </div>
+                                            <div class="pro-spend-offer-badge js-offer-save-badge" @if($offerSave <= 0) hidden @endif><i class="bi bi-tag-fill"></i> ₹{{ $offerSave }} OFF</div>
                                         </div>
                                     </div>
                                 </div>
@@ -398,6 +414,7 @@
                          data-subtotal="{{ $subtotal }}"
                          data-shipping="{{ $shippingDisplay }}"
                          data-tax="{{ $taxDisplay }}"
+                         data-spend="{{ $spendDiscount }}"
                          data-validate-url="{{ $validateCouponPath ?? parse_url(url('/checkout/validate-coupon'), PHP_URL_PATH) }}"
                          data-remove-url="{{ $removeCouponPath ?? parse_url(url('/checkout/remove-coupon'), PHP_URL_PATH) }}"
                          data-quote-url="{{ $quoteShippingPath ?? parse_url(url('/checkout/quote-shipping'), PHP_URL_PATH) }}">
@@ -418,6 +435,10 @@
                         <!-- <div class="small text-muted mb-2" id="checkoutShippingHint" @if(($cartWeightGrams ?? 0) <= 0) hidden @endif>
                             {{ __('Cart weight :grams g · charged per 500 g slab for your pincode.', ['grams' => (int) round($cartWeightGrams ?? 0)]) }}
                         </div> -->
+                        <div class="pro-checkout-totals__row" id="checkoutSpendRow" @if($spendDiscount <= 0) style="display:none;" @endif>
+                            <span>{{ __('Cart offer') }}</span>
+                            <span class="pro-checkout-accent-text text-success" id="checkoutSpendDiscount">-₹{{ number_format($spendDiscount, 2) }}</span>
+                        </div>
                         <div class="pro-checkout-totals__row" id="checkoutDiscountRow" @if($couponDiscount <= 0) style="display:none;" @endif>
                             <span>{{ __('Coupon discount') }}</span>
                             <span class="pro-checkout-accent-text text-success" id="checkoutDiscount">-₹{{ number_format($couponDiscount, 2) }}</span>
@@ -540,7 +561,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    function updateTotals(discount, taxOverride, shippingOverride, shippingLabel) {
+    function updateTotals(discount, taxOverride, shippingOverride, shippingLabel, spendDiscount, spendOffer) {
         var sub = parseFloat(totalsEl.getAttribute('data-subtotal')) || 0;
         if (shippingOverride !== undefined) {
             updateShippingDisplay(shippingOverride, shippingLabel);
@@ -548,10 +569,25 @@ document.addEventListener('DOMContentLoaded', function () {
         var ship = parseFloat(totalsEl.getAttribute('data-shipping')) || 0;
         var tax = taxOverride !== undefined ? parseFloat(taxOverride) : (parseFloat(totalsEl.getAttribute('data-tax')) || 0);
         var disc = parseFloat(discount) || 0;
-        var total = Math.max(0, sub + ship - disc);
+        var spend = spendDiscount !== undefined ? parseFloat(spendDiscount) : (parseFloat(totalsEl.getAttribute('data-spend')) || 0);
+        if (!isNaN(spend)) {
+            totalsEl.setAttribute('data-spend', String(spend));
+        }
+        var total = Math.max(0, sub + ship - disc - (parseFloat(totalsEl.getAttribute('data-spend')) || 0));
         var taxEl = document.getElementById('checkoutTax');
         if (taxEl) {
             taxEl.textContent = formatMoney(tax);
+        }
+        var spendRow = document.getElementById('checkoutSpendRow');
+        var spendEl = document.getElementById('checkoutSpendDiscount');
+        var spendAmt = parseFloat(totalsEl.getAttribute('data-spend')) || 0;
+        if (spendRow && spendEl) {
+            if (spendAmt > 0) {
+                spendRow.style.display = '';
+                spendEl.textContent = '-' + formatMoney(spendAmt);
+            } else {
+                spendRow.style.display = 'none';
+            }
         }
         if (discountRow && discountEl) {
             if (disc > 0) {
@@ -562,6 +598,9 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
         totalEl.textContent = formatMoney(total);
+        if (spendOffer && typeof window.renderSpendOffer === 'function') {
+            window.renderSpendOffer(spendOffer);
+        }
     }
 
     function currentPincode() {
@@ -607,7 +646,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .then(function (res) {
             if (quoteRequest !== shippingQuoteRequest) return;
             if (!res.ok || !res.data) return;
-            updateTotals(res.data.discount, res.data.tax, res.data.shipping_charge, res.data.shipping_label);
+            updateTotals(res.data.discount, res.data.tax, res.data.shipping_charge, res.data.shipping_label, res.data.spend_discount, res.data.spend_offer);
             if (couponApplied && couponMsg) {
                 if (res.data.coupon_error) {
                     couponMsg.textContent = res.data.coupon_error;
@@ -659,10 +698,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 var plusBtn = line.querySelector('.js-checkout-qty-plus');
 
                 if (qtyEl) qtyEl.textContent = qty;
-                if (priceEl) priceEl.textContent = formatMoney(unit * qty);
                 if (compareEl) {
                     var compareUnit = parseFloat(compareEl.getAttribute('data-compare-unit')) || 0;
                     compareEl.textContent = formatMoney(compareUnit * qty);
+                }
+                if (typeof window.paintOfferPrices === 'function') {
+                    window.paintOfferPrices(window.lastSpendPercent || 0);
                 }
                 if (minusBtn) {
                     minusBtn.style.visibility = qty < 2 ? 'hidden' : 'visible';
@@ -766,7 +807,7 @@ document.addEventListener('DOMContentLoaded', function () {
             couponInput.value = res.data.code || code;
             couponMsg.textContent = res.data.message || MSG_INVALID;
             couponMsg.className = 'small mt-2 mb-1 text-success';
-            updateTotals(res.data.discount, res.data.tax, res.data.shipping_charge, res.data.shipping_label);
+            updateTotals(res.data.discount, res.data.tax, res.data.shipping_charge, res.data.shipping_label, res.data.spend_discount, res.data.spend_offer);
             setCouponApplied(true);
             return true;
         })
@@ -820,7 +861,7 @@ document.addEventListener('DOMContentLoaded', function () {
             couponInput.value = '';
             couponMsg.textContent = res.data.message || MSG_REMOVED;
             couponMsg.className = 'small mt-2 mb-1 text-muted';
-            updateTotals(0, res.data.tax, res.data.shipping_charge, res.data.shipping_label);
+            updateTotals(0, res.data.tax, res.data.shipping_charge, res.data.shipping_label, res.data.spend_discount, res.data.spend_offer);
             setCouponApplied(false);
             return true;
         })

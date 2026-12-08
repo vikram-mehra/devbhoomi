@@ -141,6 +141,12 @@
                     {{ __('Coupons') }}
                 </a>
                 @endif
+                @if($adminUser->canAccessAnyAdminModule(['cart_spend_offers', 'coupons']))
+                <a href="{{ route('admin.cart-spend-offers.index') }}" class="admin-sidebar__link {{ request()->routeIs('admin.cart-spend-offers.*') ? 'is-active' : '' }}">
+                    <i class="bi bi-graph-up-arrow me-2" aria-hidden="true" style="font-size: 1.15rem;"></i>
+                    {{ __('Cart spend offers') }}
+                </a>
+                @endif
                 @if($adminUser->canAccessAdminModule('flash_sales'))
                 <a href="{{ route('admin.flash-sales.index') }}" class="admin-sidebar__link {{ request()->routeIs('admin.flash-sales.*') ? 'is-active' : '' }}">
                     <i class="bi bi-lightning-charge me-2" aria-hidden="true" style="font-size: 1.15rem;"></i>

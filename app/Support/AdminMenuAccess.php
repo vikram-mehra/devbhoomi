@@ -164,6 +164,11 @@ class AdminMenuAccess
                         'description' => 'Create and manage discount coupons',
                         'route' => 'admin.coupons.index',
                     ],
+                    'cart_spend_offers' => [
+                        'label' => 'Cart spend offers',
+                        'description' => 'Buy more, save more progress and automatic cart discounts',
+                        'route' => 'admin.cart-spend-offers.index',
+                    ],
                     'flash_sales' => [
                         'label' => 'Flash Sales',
                         'description' => 'Configure time-limited flash sales',
@@ -373,6 +378,7 @@ class AdminMenuAccess
             'admin.showcase.' => ['showcase'],
             'admin.banners.' => ['showcase'],
             'admin.coupons.' => ['coupons'],
+            'admin.cart-spend-offers.' => ['cart_spend_offers', 'coupons'],
             'admin.flash-sales.' => ['flash_sales'],
             'admin.reviews.' => ['reviews'],
             'admin.blog-posts.' => ['blog_posts'],

@@ -99,6 +99,8 @@ class AppServiceProvider extends ServiceProvider
                 ? optional(auth()->user()->addresses()->orderByDesc('is_default')->first())->pincode
                 : null;
             $shippingTotals = $shippingService->totalsForSubtotal($subtotal, $pincode, $items);
+            $spendOffer = app(\App\Services\CartSpendOfferService::class)->progress($subtotal);
+            $spendDiscount = (float) ($spendOffer['discount'] ?? 0);
 
             $menus = app(MenuItemService::class);
 
@@ -110,7 +112,8 @@ class AppServiceProvider extends ServiceProvider
                 'layoutCartShippingOriginal' => $shippingTotals['shipping_original'] ?? $shippingTotals['shipping_charge'],
                 'layoutCartShippingDiscountPercent' => $shippingTotals['shipping_discount_percent'] ?? 0,
                 'layoutCartShippingDiscountAmount' => $shippingTotals['shipping_discount_amount'] ?? 0,
-                'layoutCartTotal' => $shippingTotals['total'],
+                'layoutSpendOffer' => $spendOffer,
+                'layoutCartTotal' => max(0, round($shippingTotals['total'] - $spendDiscount, 2)),
                 'layoutHeaderMenu' => $menus->headerTree(),
                 'layoutFooterMenu' => $menus->footerLinks(),
                 'siteLogoUrl' => SiteLogo::url(),

@@ -170,7 +170,7 @@ input.js-cart-qty-input {
                         $maxAllowed = min(10, $stock);
                         $isMaxed = $item->qty >= $maxAllowed;
                     @endphp
-                    <div class="cart-item-card p-3 mb-3 js-cart-item-card" data-item-id="{{ $item->id }}" data-stock="{{ $stock }}" data-max="{{ $maxAllowed }}">
+                    <div class="cart-item-card p-3 mb-3 js-cart-item-card" data-item-id="{{ $item->id }}" data-stock="{{ $stock }}" data-max="{{ $maxAllowed }}" data-unit-price="{{ $unit }}">
                         <div class="d-flex gap-3 align-items-center align-items-md-start position-relative">
                             
                             <!-- Image -->
@@ -216,13 +216,28 @@ input.js-cart-qty-input {
                                         $cartCompareUnit = ($p->flashSale && $v && (float) $v->unitPrice() > $unit)
                                             ? (float) $v->unitPrice()
                                             : null;
+                                        $offerPct = (float) (($spend_offer['discount_percent'] ?? 0));
+                                        $offerUnit = $offerPct > 0 ? round($unit * (1 - $offerPct / 100), 2) : $unit;
+                                        $lineTotal = round($unit * $item->qty, 2);
+                                        $offerLine = round($offerUnit * $item->qty, 2);
+                                        $offerSave = max(0, (int) round($lineTotal - $offerLine));
                                     @endphp
-                                    <div class="d-flex align-items-baseline gap-2 flex-wrap">
-                                        @if($cartCompareUnit)
-                                            <del class="text-muted small js-cart-item-compare" data-compare-unit="{{ $cartCompareUnit }}">₹{{ number_format($cartCompareUnit * $item->qty, 0) }}</del>
-                                        @endif
-                                        <span class="fw-bold text-dark fs-5 js-item-total zm-sale-price-badge">₹{{ number_format($unit * $item->qty, 0) }}</span>
-                                        <span class="small text-muted js-item-unit" data-unit-price="{{ $unit }}">({{ __('₹') }}{{ number_format($unit, 0) }} {{ __('each') }})</span>
+                                    <div class="d-flex flex-column align-items-end">
+                                        <div class="d-flex align-items-baseline gap-2 flex-wrap justify-content-end">
+                                            @if($cartCompareUnit)
+                                                <del class="text-muted small js-cart-item-compare" data-compare-unit="{{ $cartCompareUnit }}">₹{{ number_format($cartCompareUnit * $item->qty, 0) }}</del>
+                                            @endif
+                                            <span class="text-muted text-decoration-line-through small js-offer-line-compare" @if($offerPct <= 0) hidden @endif>₹{{ number_format($lineTotal, 2) }}</span>
+                                            <span class="fw-bold text-dark fs-5 js-item-total zm-sale-price-badge">₹{{ number_format($offerLine, 2) }}</span>
+                                        </div>
+                                        <div class="small text-muted pro-offer-unit js-offer-unit-wrap">
+                                            @if($offerPct > 0 && $offerUnit < $unit)
+                                                <del>₹{{ number_format($unit, 2) }}</del><span class="is-offer">₹{{ number_format($offerUnit, 2) }}</span>
+                                            @else
+                                                ₹{{ number_format($unit, 2) }} {{ __('each') }}
+                                            @endif
+                                        </div>
+                                        <div class="pro-spend-offer-badge js-offer-save-badge" @if($offerSave <= 0) hidden @endif><i class="bi bi-tag-fill"></i> ₹{{ $offerSave }} OFF</div>
                                     </div>
                                 </div>
                                 
@@ -245,12 +260,17 @@ input.js-cart-qty-input {
             <!-- Summary Sidebar -->
             <div class="col-lg-4">
                 <div class="summary-card p-4 sticky-summary">
+                    @include('market.partials.cart-spend-progress', ['spendOffer' => $spend_offer ?? []])
                     <h2 class="h5 fw-bold text-dark mb-4 pb-2 border-bottom">{{ __('Order Summary') }}</h2>
                     
                     <div id="cartSummary" class="mb-4">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <span class="text-muted">{{ __('Subtotal') }}</span>
                             <span id="cartSubtotal" class="fw-semibold text-dark">₹{{ number_format($subtotal, 2) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-3" id="cartSpendDiscountRow" @if(($spend_discount ?? 0) <= 0) style="display:none;" @endif>
+                            <span class="text-muted">{{ __('Cart offer') }}</span>
+                            <span id="cartSpendDiscount" class="fw-semibold text-success">-₹{{ number_format((float) ($spend_discount ?? 0), 2) }}</span>
                         </div>
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <span class="text-muted">{{ __('Shipping') }}</span>
@@ -306,16 +326,33 @@ input.js-cart-qty-input {
         subtotalEl.textContent = formatMoney(data.subtotal);
         shippingEl.textContent = data.is_free_shipping ? {!! json_encode(__('FREE')) !!} : formatMoney(data.shipping_charge);
         totalEl.textContent = formatMoney(data.total);
+        var spendRow = document.getElementById('cartSpendDiscountRow');
+        var spendEl = document.getElementById('cartSpendDiscount');
+        var spend = data.spend_discount ? Number(data.spend_discount) : 0;
+        if (spendRow && spendEl) {
+            if (spend > 0) {
+                spendRow.style.display = '';
+                spendEl.textContent = '-' + formatMoney(spend);
+            } else {
+                spendRow.style.display = 'none';
+            }
+        }
+        if (typeof window.renderSpendOffer === 'function') {
+            window.renderSpendOffer(data.spend_offer || null);
+        }
     }
 
     function updateItemTotal(input) {
+        if (typeof window.paintOfferPrices === 'function') {
+            window.paintOfferPrices(window.lastSpendPercent || 0);
+            return;
+        }
         var card = input.closest('.js-cart-item-card');
         if (!card) return;
-        var unitEl = card.querySelector('.js-item-unit');
         var totalEl = card.querySelector('.js-item-total');
-        if (unitEl && totalEl) {
-            var unitPrice = parseFloat(unitEl.getAttribute('data-unit-price')) || 0;
-            var qty = parseInt(input.value, 10) || 1;
+        var unitPrice = parseFloat(card.getAttribute('data-unit-price')) || 0;
+        var qty = parseInt(input.value, 10) || 1;
+        if (totalEl) {
             totalEl.textContent = '₹' + Math.round(unitPrice * qty).toLocaleString('en-IN');
         }
     }

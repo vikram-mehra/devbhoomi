@@ -21,11 +21,11 @@
         style="display:none;" @endif>
             <div class="d-flex justify-content-between text-muted mb-2 small">
                 <span>{{ __('Subtotal') }}</span>
-                <span id="drawerCartSubtotal">₹{{ number_format($layoutCartSubtotal ?? 0, 2) }}</span>
+                <span id="drawerCartSubtotal">₹{{ number_format($layoutCartSubtotal ?? 0, 0) }}</span>
             </div>
             <div class="d-flex justify-content-between text-success mb-2 small @if(empty($layoutSpendOffer['enabled']) || empty($layoutSpendOffer['tiers'])) d-none @endif" id="drawerSpendDiscountRow" @if(empty($layoutSpendOffer['enabled']) || empty($layoutSpendOffer['tiers'])) hidden @endif>
                 <span>{{ __('Cart offer') }}</span>
-                <span id="drawerSpendDiscount">-₹{{ number_format((float) ($layoutSpendOffer['discount'] ?? 0), 2) }}</span>
+                <span id="drawerSpendDiscount">-₹{{ number_format((float) ($layoutSpendOffer['discount'] ?? 0), 0) }}</span>
             </div>
             <div class="d-flex justify-content-between text-muted mb-2 small">
                 <span>{{ __('Shipping Charge') }}</span>
@@ -33,7 +33,7 @@
                     @if(($layoutCartShipping ?? 0) <= 0)
                         {{ __('FREE') }}
                     @else
-                        ₹{{ number_format($layoutCartShipping ?? 0, 2) }}
+                        ₹{{ number_format($layoutCartShipping ?? 0, 0) }}
                     @endif
                 </span>
             </div>
@@ -41,7 +41,7 @@
             <div class="d-flex justify-content-between fw-bold mb-3">
                 <span>{{ __('Total') }}</span>
                 <span class="text-primary"
-                    id="drawerCartTotal">₹{{ number_format($layoutCartTotal ?? 0, 2) }}</span>
+                    id="drawerCartTotal">₹{{ number_format($layoutCartTotal ?? 0, 0) }}</span>
             </div>
 
             @if(config('holiday.enabled'))

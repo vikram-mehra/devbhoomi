@@ -68,7 +68,7 @@ class CartSpendOfferService
                 'discount_percent' => (float) $tier->discount_percent,
                 'unlocked' => $subtotal + 0.0001 >= $min,
                 'label' => $this->prettyPercent($tier->discount_percent).'% '.__('OFF'),
-                'shop_label' => __('Shop ₹:amount', ['amount' => number_format($min, 2)]),
+                'shop_label' => __('Shop ₹:amount', ['amount' => $this->rupeeInt($min)]),
                 'position_percent' => $this->tickPosition($index, $tierCount),
             ];
         })->values()->all();
@@ -140,8 +140,8 @@ class CartSpendOfferService
     {
         if ($next) {
             return __('Add items worth ₹:remaining more to reach ₹:target and get :percent% off', [
-                'remaining' => number_format($remaining, 2),
-                'target' => number_format((float) $next->min_amount, 2),
+                'remaining' => $this->rupeeInt($remaining),
+                'target' => $this->rupeeInt((float) $next->min_amount),
                 'percent' => $this->prettyPercent($next->discount_percent),
             ]);
         }
@@ -158,6 +158,11 @@ class CartSpendOfferService
     protected function prettyPercent($value): string
     {
         return rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
+    }
+
+    protected function rupeeInt(float $amount): string
+    {
+        return number_format((int) round($amount), 0);
     }
 
     /**

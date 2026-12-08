@@ -295,7 +295,9 @@
 
             <div class="col-lg-5">
                 <div class="pro-checkout-card pro-checkout-card--sticky mb-4">
-                    @include('market.partials.cart-spend-progress', ['spendOffer' => $spendOffer ?? []])
+                    <div id="checkoutSpendOfferWrap" class="js-spend-offer-wrap" @if(empty($spendOffer['enabled']) || empty($spendOffer['tiers'])) style="display:none;" @endif>
+                        @include('market.partials.cart-spend-progress', ['spendOffer' => $spendOffer ?? []])
+                    </div>
                     <h2 class="pro-checkout-card__title mb-1">{{ __('Summary order') }}</h2>
                     <p class="small text-muted mb-4">{{ __('Review items before placing your order.') }}</p>
 
@@ -435,7 +437,7 @@
                         <!-- <div class="small text-muted mb-2" id="checkoutShippingHint" @if(($cartWeightGrams ?? 0) <= 0) hidden @endif>
                             {{ __('Cart weight :grams g · charged per 500 g slab for your pincode.', ['grams' => (int) round($cartWeightGrams ?? 0)]) }}
                         </div> -->
-                        <div class="pro-checkout-totals__row" id="checkoutSpendRow" @if($spendDiscount <= 0) style="display:none;" @endif>
+                        <div class="pro-checkout-totals__row @if(empty($spendOffer['enabled']) || empty($spendOffer['tiers'])) d-none @endif" id="checkoutSpendRow" @if(empty($spendOffer['enabled']) || empty($spendOffer['tiers'])) hidden @endif>
                             <span>{{ __('Cart offer') }}</span>
                             <span class="pro-checkout-accent-text text-success" id="checkoutSpendDiscount">-₹{{ number_format($spendDiscount, 2) }}</span>
                         </div>
@@ -582,11 +584,12 @@ document.addEventListener('DOMContentLoaded', function () {
         var spendEl = document.getElementById('checkoutSpendDiscount');
         var spendAmt = parseFloat(totalsEl.getAttribute('data-spend')) || 0;
         if (spendRow && spendEl) {
-            if (spendAmt > 0) {
-                spendRow.style.display = '';
-                spendEl.textContent = '-' + formatMoney(spendAmt);
-            } else {
-                spendRow.style.display = 'none';
+            spendEl.textContent = '-' + formatMoney(spendAmt);
+            if (spendOffer !== undefined) {
+                var offerOn = !!(spendOffer && spendOffer.enabled === true && Array.isArray(spendOffer.tiers) && spendOffer.tiers.length > 0);
+                spendRow.hidden = !offerOn;
+                spendRow.classList.toggle('d-none', !offerOn);
+                spendRow.style.display = offerOn ? '' : 'none';
             }
         }
         if (discountRow && discountEl) {
@@ -598,8 +601,8 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
         totalEl.textContent = formatMoney(total);
-        if (spendOffer && typeof window.renderSpendOffer === 'function') {
-            window.renderSpendOffer(spendOffer);
+        if (spendOffer !== undefined && typeof window.renderSpendOffer === 'function') {
+            window.renderSpendOffer(spendOffer || null);
         }
     }
 

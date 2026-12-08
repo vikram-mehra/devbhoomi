@@ -9,10 +9,11 @@
         $maxAllowed = min(10, $stock);
         $isMaxed = $citem->qty >= $maxAllowed;
         $offerPct = (float) (($layoutSpendOffer['discount_percent'] ?? 0));
-        $offerUnit = $offerPct > 0 ? round($unit * (1 - $offerPct / 100), 2) : $unit;
-        $lineTotal = round($unit * $citem->qty, 2);
-        $offerLine = round($offerUnit * $citem->qty, 2);
-        $offerSave = max(0, (int) round($lineTotal - $offerLine));
+        $unitDisp = (int) round($unit);
+        $offerUnit = $offerPct > 0 ? (int) round($unit * (1 - $offerPct / 100)) : $unitDisp;
+        $lineTotal = $unitDisp * (int) $citem->qty;
+        $offerLine = $offerUnit * (int) $citem->qty;
+        $offerSave = max(0, $lineTotal - $offerLine);
     @endphp
     <div class="pro-cart-item js-drawer-item-card" data-item-id="{{ $citem->id }}" data-unit-price="{{ $unit }}" data-stock="{{ $stock }}" data-max="{{ $maxAllowed }}">
         <div class="pro-cart-item-img-wrap flex-shrink-0">
@@ -52,14 +53,14 @@
                         @if($drawerCompareUnit)
                             <span class="text-muted text-decoration-line-through small me-1 js-drawer-item-compare" style="font-size: 0.8rem;" data-compare-unit="{{ $drawerCompareUnit }}">₹{{ number_format($drawerCompareUnit * $citem->qty, 0) }}</span>
                         @endif
-                        <span class="text-muted text-decoration-line-through small me-1 js-offer-line-compare" @if($offerPct <= 0) hidden @endif>₹{{ number_format($lineTotal, 2) }}</span>
-                        <span class="pro-cart-item-total js-drawer-item-total zm-sale-price-badge">₹{{ number_format($offerLine, 2) }}</span>
+                        <span class="text-muted text-decoration-line-through small me-1 js-offer-line-compare" @if($offerPct <= 0) hidden @endif>₹{{ number_format($lineTotal, 0) }}</span>
+                        <span class="pro-cart-item-total js-drawer-item-total zm-sale-price-badge">₹{{ number_format($offerLine, 0) }}</span>
                     </div>
                     <div class="pro-cart-item-each pro-offer-unit js-offer-unit-wrap">
-                        @if($offerPct > 0 && $offerUnit < $unit)
-                            <del>₹{{ number_format($unit, 2) }}</del><span class="is-offer">₹{{ number_format($offerUnit, 2) }}</span>
+                        @if($offerPct > 0 && $offerUnit < $unitDisp)
+                            <del>₹{{ number_format($unitDisp, 0) }}</del><span class="is-offer">₹{{ number_format($offerUnit, 0) }}</span>
                         @else
-                            ₹{{ number_format($unit, 2) }}
+                            ₹{{ number_format($unitDisp, 0) }}
                         @endif
                     </div>
                     <div class="pro-spend-offer-badge js-offer-save-badge" @if($offerSave <= 0) hidden @endif><i class="bi bi-tag-fill"></i> ₹{{ $offerSave }} OFF</div>

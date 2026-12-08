@@ -217,24 +217,25 @@ input.js-cart-qty-input {
                                             ? (float) $v->unitPrice()
                                             : null;
                                         $offerPct = (float) (($spend_offer['discount_percent'] ?? 0));
-                                        $offerUnit = $offerPct > 0 ? round($unit * (1 - $offerPct / 100), 2) : $unit;
-                                        $lineTotal = round($unit * $item->qty, 2);
-                                        $offerLine = round($offerUnit * $item->qty, 2);
-                                        $offerSave = max(0, (int) round($lineTotal - $offerLine));
+                                        $unitDisp = (int) round($unit);
+                                        $offerUnit = $offerPct > 0 ? (int) round($unit * (1 - $offerPct / 100)) : $unitDisp;
+                                        $lineTotal = $unitDisp * (int) $item->qty;
+                                        $offerLine = $offerUnit * (int) $item->qty;
+                                        $offerSave = max(0, $lineTotal - $offerLine);
                                     @endphp
                                     <div class="d-flex flex-column align-items-end">
                                         <div class="d-flex align-items-baseline gap-2 flex-wrap justify-content-end">
                                             @if($cartCompareUnit)
                                                 <del class="text-muted small js-cart-item-compare" data-compare-unit="{{ $cartCompareUnit }}">₹{{ number_format($cartCompareUnit * $item->qty, 0) }}</del>
                                             @endif
-                                            <span class="text-muted text-decoration-line-through small js-offer-line-compare" @if($offerPct <= 0) hidden @endif>₹{{ number_format($lineTotal, 2) }}</span>
-                                            <span class="fw-bold text-dark fs-5 js-item-total zm-sale-price-badge">₹{{ number_format($offerLine, 2) }}</span>
+                                            <span class="text-muted text-decoration-line-through small js-offer-line-compare" @if($offerPct <= 0) hidden @endif>₹{{ number_format($lineTotal, 0) }}</span>
+                                            <span class="fw-bold text-dark fs-5 js-item-total zm-sale-price-badge">₹{{ number_format($offerLine, 0) }}</span>
                                         </div>
                                         <div class="small text-muted pro-offer-unit js-offer-unit-wrap">
-                                            @if($offerPct > 0 && $offerUnit < $unit)
-                                                <del>₹{{ number_format($unit, 2) }}</del><span class="is-offer">₹{{ number_format($offerUnit, 2) }}</span>
+                                            @if($offerPct > 0 && $offerUnit < $unitDisp)
+                                                <del>₹{{ number_format($unitDisp, 0) }}</del><span class="is-offer">₹{{ number_format($offerUnit, 0) }}</span>
                                             @else
-                                                ₹{{ number_format($unit, 2) }} {{ __('each') }}
+                                                ₹{{ number_format($unitDisp, 0) }} {{ __('each') }}
                                             @endif
                                         </div>
                                         <div class="pro-spend-offer-badge js-offer-save-badge" @if($offerSave <= 0) hidden @endif><i class="bi bi-tag-fill"></i> ₹{{ $offerSave }} OFF</div>

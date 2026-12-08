@@ -19,7 +19,7 @@
             window.globalCartMap = {!! json_encode($globalCartMapPayload) !!};
 
             function formatMoney(n) {
-                return '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
             }
 
             function formatMoneyInt(n) {

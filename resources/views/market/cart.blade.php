@@ -269,11 +269,11 @@ input.js-cart-qty-input {
                     <div id="cartSummary" class="mb-4">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <span class="text-muted">{{ __('Subtotal') }}</span>
-                            <span id="cartSubtotal" class="fw-semibold text-dark">₹{{ number_format($subtotal, 2) }}</span>
+                            <span id="cartSubtotal" class="fw-semibold text-dark">₹{{ number_format($subtotal, 0) }}</span>
                         </div>
                         <div class="d-flex justify-content-between align-items-center mb-3 @if(empty($spend_offer['enabled']) || empty($spend_offer['tiers'])) d-none @endif" id="cartSpendDiscountRow" @if(empty($spend_offer['enabled']) || empty($spend_offer['tiers'])) hidden @endif>
                             <span class="text-muted">{{ __('Cart offer') }}</span>
-                            <span id="cartSpendDiscount" class="fw-semibold text-success">-₹{{ number_format((float) ($spend_discount ?? 0), 2) }}</span>
+                            <span id="cartSpendDiscount" class="fw-semibold text-success">-₹{{ number_format((float) ($spend_discount ?? 0), 0) }}</span>
                         </div>
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <span class="text-muted">{{ __('Shipping') }}</span>
@@ -281,14 +281,14 @@ input.js-cart-qty-input {
                                 @if($shipping_charge <= 0)
                                     {{ __('FREE') }}
                                 @else
-                                    ₹{{ number_format($shipping_charge, 2) }}
+                                    ₹{{ number_format($shipping_charge, 0) }}
                                 @endif
                             </span>
                         </div>
                         <hr class="my-3">
                         <div class="d-flex justify-content-between align-items-center h5 mb-0">
                             <span class="fw-bold text-dark">{{ __('Total') }}</span>
-                            <span id="cartTotal" class="fw-bold text-primary">₹{{ number_format($total, 2) }}</span>
+                            <span id="cartTotal" class="fw-bold text-primary">₹{{ number_format($total, 0) }}</span>
                         </div>
                     </div>
                     
@@ -322,7 +322,7 @@ input.js-cart-qty-input {
     if (!csrf || !subtotalEl || !shippingEl || !totalEl) return;
 
     function formatMoney(n) {
-        return '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
     }
 
     function applySummary(data) {

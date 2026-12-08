@@ -424,7 +424,7 @@
                          data-quote-url="{{ $quoteShippingPath ?? parse_url(url('/checkout/quote-shipping'), PHP_URL_PATH) }}">
                         <div class="pro-checkout-totals__row">
                             <span>{{ __('Sub total') }}</span>
-                            <span class="pro-checkout-accent-text" id="checkoutSubtotal">₹{{ number_format($subtotal, 2) }}</span>
+                            <span class="pro-checkout-accent-text" id="checkoutSubtotal">₹{{ number_format($subtotal, 0) }}</span>
                         </div>
                         <div class="pro-checkout-totals__row">
                             <span>{{ __('Shipping') }}</span>
@@ -432,7 +432,7 @@
                                 @if($isFreeShipping ?? $shippingDisplay <= 0)
                                     {{ __('FREE') }}
                                 @else
-                                    ₹{{ number_format($shippingDisplay, 2) }}
+                                    ₹{{ number_format($shippingDisplay, 0) }}
                                 @endif
                             </span>
                         </div>
@@ -441,15 +441,15 @@
                         </div> -->
                         <div class="pro-checkout-totals__row @if(empty($spendOffer['enabled']) || empty($spendOffer['tiers'])) d-none @endif" id="checkoutSpendRow" @if(empty($spendOffer['enabled']) || empty($spendOffer['tiers'])) hidden @endif>
                             <span>{{ __('Cart offer') }}</span>
-                            <span class="pro-checkout-accent-text text-success" id="checkoutSpendDiscount">-₹{{ number_format($spendDiscount, 2) }}</span>
+                            <span class="pro-checkout-accent-text text-success" id="checkoutSpendDiscount">-₹{{ number_format($spendDiscount, 0) }}</span>
                         </div>
                         <div class="pro-checkout-totals__row" id="checkoutDiscountRow" @if($couponDiscount <= 0) style="display:none;" @endif>
                             <span>{{ __('Coupon discount') }}</span>
-                            <span class="pro-checkout-accent-text text-success" id="checkoutDiscount">-₹{{ number_format($couponDiscount, 2) }}</span>
+                            <span class="pro-checkout-accent-text text-success" id="checkoutDiscount">-₹{{ number_format($couponDiscount, 0) }}</span>
                         </div>
                         <div class="pro-checkout-totals__row pro-checkout-totals__row--total">
                             <span>{{ __('Total') }}</span>
-                            <span class="pro-checkout-accent-text pro-checkout-accent-text--lg" id="checkoutTotal">₹{{ number_format($estTotal, 2) }}</span>
+                            <span class="pro-checkout-accent-text pro-checkout-accent-text--lg" id="checkoutTotal">₹{{ number_format($estTotal, 0) }}</span>
                         </div>
                     </div>
 
@@ -547,7 +547,7 @@ document.addEventListener('DOMContentLoaded', function () {
     setCouponApplied(couponApplied);
 
     function formatMoney(n) {
-        return '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
     }
 
     function updateShippingDisplay(charge, label) {

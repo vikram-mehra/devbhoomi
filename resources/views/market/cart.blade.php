@@ -260,7 +260,9 @@ input.js-cart-qty-input {
             <!-- Summary Sidebar -->
             <div class="col-lg-4">
                 <div class="summary-card p-4 sticky-summary">
-                    @include('market.partials.cart-spend-progress', ['spendOffer' => $spend_offer ?? []])
+                    <div id="cartSpendOfferWrap" class="js-spend-offer-wrap" @if(empty($spend_offer['enabled']) || empty($spend_offer['tiers'])) style="display:none;" @endif>
+                        @include('market.partials.cart-spend-progress', ['spendOffer' => $spend_offer ?? []])
+                    </div>
                     <h2 class="h5 fw-bold text-dark mb-4 pb-2 border-bottom">{{ __('Order Summary') }}</h2>
                     
                     <div id="cartSummary" class="mb-4">
@@ -268,7 +270,7 @@ input.js-cart-qty-input {
                             <span class="text-muted">{{ __('Subtotal') }}</span>
                             <span id="cartSubtotal" class="fw-semibold text-dark">₹{{ number_format($subtotal, 2) }}</span>
                         </div>
-                        <div class="d-flex justify-content-between align-items-center mb-3" id="cartSpendDiscountRow" @if(($spend_discount ?? 0) <= 0) style="display:none;" @endif>
+                        <div class="d-flex justify-content-between align-items-center mb-3 @if(empty($spend_offer['enabled']) || empty($spend_offer['tiers'])) d-none @endif" id="cartSpendDiscountRow" @if(empty($spend_offer['enabled']) || empty($spend_offer['tiers'])) hidden @endif>
                             <span class="text-muted">{{ __('Cart offer') }}</span>
                             <span id="cartSpendDiscount" class="fw-semibold text-success">-₹{{ number_format((float) ($spend_discount ?? 0), 2) }}</span>
                         </div>
@@ -326,17 +328,6 @@ input.js-cart-qty-input {
         subtotalEl.textContent = formatMoney(data.subtotal);
         shippingEl.textContent = data.is_free_shipping ? {!! json_encode(__('FREE')) !!} : formatMoney(data.shipping_charge);
         totalEl.textContent = formatMoney(data.total);
-        var spendRow = document.getElementById('cartSpendDiscountRow');
-        var spendEl = document.getElementById('cartSpendDiscount');
-        var spend = data.spend_discount ? Number(data.spend_discount) : 0;
-        if (spendRow && spendEl) {
-            if (spend > 0) {
-                spendRow.style.display = '';
-                spendEl.textContent = '-' + formatMoney(spend);
-            } else {
-                spendRow.style.display = 'none';
-            }
-        }
         if (typeof window.renderSpendOffer === 'function') {
             window.renderSpendOffer(data.spend_offer || null);
         }

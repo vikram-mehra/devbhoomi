@@ -19,7 +19,7 @@ class CartSpendOfferService
     public function progress(float $subtotal): array
     {
         $subtotal = max(0.0, round($subtotal, 2));
-        $enabled = $this->isEnabled();
+        $enabled = $this->isEnabled() && $this->activeTiers()->isNotEmpty();
         $tiers = $enabled ? $this->activeTiers() : collect();
 
         $empty = [

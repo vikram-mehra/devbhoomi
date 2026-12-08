@@ -32,28 +32,65 @@
                 });
             }
 
+            function spendOfferActive(data) {
+                return !!(data && data.enabled === true && Array.isArray(data.tiers) && data.tiers.length > 0);
+            }
+
+            function setSpendDiscountRowVisible(row, visible) {
+                if (!row) return;
+                row.hidden = !visible;
+                row.classList.toggle('d-none', !visible);
+                row.style.display = visible ? '' : 'none';
+            }
+
+            function spendOfferWraps() {
+                return [
+                    document.getElementById('drawerSpendOfferWrap'),
+                    document.getElementById('checkoutSpendOfferWrap'),
+                    document.getElementById('cartSpendOfferWrap')
+                ].filter(Boolean);
+            }
+
+            function hideSpendOfferUi() {
+                spendOfferWraps().forEach(function (el) { el.style.display = 'none'; });
+                document.querySelectorAll('.js-spend-offer').forEach(function (el) { el.style.display = 'none'; });
+                ['drawerSpendDiscountRow', 'cartSpendDiscountRow', 'checkoutSpendRow'].forEach(function (id) {
+                    setSpendDiscountRowVisible(document.getElementById(id), false);
+                });
+                window.lastSpendPercent = 0;
+                if (typeof paintOfferPrices === 'function') {
+                    paintOfferPrices(0);
+                }
+            }
+
             function renderSpendOffer(data) {
                 var wrap = document.getElementById('drawerSpendOfferWrap');
                 var blocks = document.querySelectorAll('.js-spend-offer');
-                var discountRow = document.getElementById('drawerSpendDiscountRow');
-                var discountEl = document.getElementById('drawerSpendDiscount');
-                if (discountRow && discountEl) {
-                    var disc = data && data.discount ? Number(data.discount) : 0;
-                    if (disc > 0) {
-                        discountRow.style.display = '';
-                        discountEl.textContent = '-' + formatMoney(disc);
-                    } else {
-                        discountRow.style.display = 'none';
-                    }
-                }
-                if (!data || !data.enabled || !data.tiers || !data.tiers.length) {
-                    if (wrap) wrap.style.display = 'none';
-                    blocks.forEach(function (el) { el.style.display = 'none'; });
-                    window.lastSpendPercent = 0;
-                    paintOfferPrices(0);
+                var disc = data && data.discount ? Number(data.discount) : 0;
+                var offerOn = spendOfferActive(data);
+                [
+                    ['drawerSpendDiscountRow', 'drawerSpendDiscount'],
+                    ['cartSpendDiscountRow', 'cartSpendDiscount'],
+                    ['checkoutSpendRow', 'checkoutSpendDiscount']
+                ].forEach(function (pair) {
+                    var row = document.getElementById(pair[0]);
+                    var el = document.getElementById(pair[1]);
+                    if (!row) return;
+                    if (el) el.textContent = '-' + formatMoney(disc);
+                    setSpendDiscountRowVisible(row, offerOn);
+                });
+                if (!offerOn) {
+                    hideSpendOfferUi();
                     return;
                 }
-                if (wrap) wrap.style.display = '';
+                spendOfferWraps().forEach(function (el) {
+                    if (el.id === 'drawerSpendOfferWrap') {
+                        var cartHasItems = document.querySelectorAll('.js-drawer-item-card').length > 0;
+                        el.style.display = cartHasItems ? '' : 'none';
+                        return;
+                    }
+                    el.style.display = '';
+                });
                 if (!blocks.length && wrap) {
                     wrap.innerHTML = '<div class="pro-spend-offer js-spend-offer" data-spend-offer="1">' +
                         '<div class="pro-spend-offer__kicker"></div>' +
@@ -132,6 +169,8 @@
             var bootSpend = document.querySelector('.js-spend-offer');
             if (bootSpend) {
                 window.lastSpendPercent = parseFloat(bootSpend.getAttribute('data-discount-percent')) || 0;
+            } else {
+                hideSpendOfferUi();
             }
 
             function updateCartBadges(count) {

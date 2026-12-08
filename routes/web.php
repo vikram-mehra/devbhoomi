@@ -4,7 +4,6 @@ use App\Http\Controllers\Admin\BannerAdminController;
 use App\Http\Controllers\Admin\HomePromoAdminController;
 use App\Http\Controllers\Admin\BlogPostAdminController;
 use App\Http\Controllers\Admin\MenuItemAdminController;
-use App\Http\Controllers\Admin\CartSpendOfferAdminController;
 use App\Http\Controllers\Admin\CouponAdminController;
 use App\Http\Controllers\Admin\FlashSaleAdminController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
@@ -352,19 +351,13 @@ Route::middleware(['auth', 'admin.access'])->prefix('admin')->name('admin.')->gr
     Route::delete('/banners/{banner}', [BannerAdminController::class, 'destroy'])->name('banners.destroy');
 
     Route::get('/coupons', [CouponAdminController::class, 'index'])->name('coupons.index');
+    Route::patch('/coupons/tracker-settings', [CouponAdminController::class, 'updateTrackerSettings'])->name('coupons.tracker-settings');
     Route::post('/coupons', [CouponAdminController::class, 'store'])->name('coupons.store');
     Route::post('/coupons/validate', [CouponAdminController::class, 'validateForOrder'])->name('coupons.validate');
     Route::get('/coupons/{coupon}', [CouponAdminController::class, 'show'])->name('coupons.show');
     Route::patch('/coupons/{coupon}', [CouponAdminController::class, 'update'])->name('coupons.update');
     Route::delete('/coupons/{coupon}', [CouponAdminController::class, 'destroy'])->name('coupons.destroy');
     Route::post('/coupons/{coupon}/toggle', [CouponAdminController::class, 'toggle'])->name('coupons.toggle');
-
-    Route::get('/cart-spend-offers', [CartSpendOfferAdminController::class, 'index'])->name('cart-spend-offers.index');
-    Route::patch('/cart-spend-offers/settings', [CartSpendOfferAdminController::class, 'updateSettings'])->name('cart-spend-offers.settings');
-    Route::post('/cart-spend-offers', [CartSpendOfferAdminController::class, 'store'])->name('cart-spend-offers.store');
-    Route::patch('/cart-spend-offers/{tier}', [CartSpendOfferAdminController::class, 'update'])->name('cart-spend-offers.update');
-    Route::post('/cart-spend-offers/{tier}/toggle', [CartSpendOfferAdminController::class, 'toggle'])->name('cart-spend-offers.toggle');
-    Route::delete('/cart-spend-offers/{tier}', [CartSpendOfferAdminController::class, 'destroy'])->name('cart-spend-offers.destroy');
 
     Route::get('/flash-sales', [FlashSaleAdminController::class, 'index'])->name('flash-sales.index');
     Route::post('/flash-sales', [FlashSaleAdminController::class, 'store'])->name('flash-sales.store');

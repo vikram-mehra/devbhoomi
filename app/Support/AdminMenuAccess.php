@@ -161,13 +161,8 @@ class AdminMenuAccess
                     ],
                     'coupons' => [
                         'label' => 'Coupons',
-                        'description' => 'Create and manage discount coupons',
+                        'description' => 'Create and manage discount coupons and the Buy More, Save More progress bar',
                         'route' => 'admin.coupons.index',
-                    ],
-                    'cart_spend_offers' => [
-                        'label' => 'Cart spend offers',
-                        'description' => 'Buy more, save more progress and automatic cart discounts',
-                        'route' => 'admin.cart-spend-offers.index',
                     ],
                     'flash_sales' => [
                         'label' => 'Flash Sales',
@@ -378,7 +373,6 @@ class AdminMenuAccess
             'admin.showcase.' => ['showcase'],
             'admin.banners.' => ['showcase'],
             'admin.coupons.' => ['coupons'],
-            'admin.cart-spend-offers.' => ['cart_spend_offers', 'coupons'],
             'admin.flash-sales.' => ['flash_sales'],
             'admin.reviews.' => ['reviews'],
             'admin.blog-posts.' => ['blog_posts'],

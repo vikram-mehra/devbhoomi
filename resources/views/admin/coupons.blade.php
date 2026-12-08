@@ -17,6 +17,33 @@
 
 @section('content')
     <div class="card border-0 shadow-sm admin-data-card mb-4">
+        <div class="card-header">
+            <span class="admin-data-card__title d-block">{{ __('Buy More, Save More bar') }}</span>
+            <span class="admin-data-card__meta">{{ __('Show or hide the cart/checkout progress bar. Tiers come from public coupons that have a minimum order amount.') }}</span>
+        </div>
+        <div class="card-body">
+            <form method="post" action="{{ route('admin.coupons.tracker-settings') }}" class="row g-3 align-items-end">
+                @csrf
+                @method('PATCH')
+                <div class="col-md-5">
+                    <label class="form-label small mb-1">{{ __('Heading') }}</label>
+                    <input name="heading" class="form-control" value="{{ old('heading', $trackerHeading) }}" placeholder="{{ __('Buy More, Save More') }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-1">{{ __('Progress bar') }}</label>
+                    <select name="enabled" class="form-select">
+                        <option value="1" @selected(old('enabled', $trackerEnabled ? '1' : '0') == '1')>{{ __('Enabled') }}</option>
+                        <option value="0" @selected(old('enabled', $trackerEnabled ? '1' : '0') == '0')>{{ __('Disabled') }}</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-primary">{{ __('Save bar settings') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm admin-data-card mb-4">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div>
                 <span class="admin-data-card__title d-block">{{ __('Existing coupons') }}</span>

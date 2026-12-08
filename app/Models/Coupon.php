@@ -118,6 +118,12 @@ class Coupon extends Model
         };
     }
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => \App\Services\CartSpendOfferService::clearCache());
+        static::deleted(fn () => \App\Services\CartSpendOfferService::clearCache());
+    }
+
     public function remainingUses(): ?int
     {
         if ($this->usage_limit === null) {

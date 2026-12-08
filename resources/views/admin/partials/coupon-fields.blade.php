@@ -37,6 +37,7 @@
     <div class="col-md-3">
         <label class="form-label small">{{ __('Minimum order amount') }}</label>
         <input name="min_cart" type="number" step="0.01" min="0" class="form-control" value="{{ $val('min_cart', $coupon->min_cart ?? '') }}" placeholder="{{ __('Blank = no minimum') }}">
+        <div class="form-text">{{ __('Set this (e.g. 500, 750, 1000) so the coupon appears on the cart spend tracker. It only works when the cart reaches this amount.') }}</div>
     </div>
     <div class="col-md-3">
         <label class="form-label small">{{ __('Maximum discount amount') }}</label>

@@ -89,8 +89,8 @@
                             <td>{{ $sku ?: 'N/A' }}</td>
                             <td>{{ $weight ? rtrim(rtrim(number_format((float) $weight, 3, '.', ''), '0'), '.').' kg' : 'N/A' }}</td>
                             <td>{{ $item->qty }}</td>
-                            <td>₹{{ number_format((float) $item->unit_price, 2) }}</td>
-                            <td>₹{{ number_format((float) $item->line_total, 2) }}</td>
+                            <td>₹{{ number_format((float) $item->unit_price, 0) }}</td>
+                            <td>₹{{ number_format((float) $item->line_total, 0) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -164,30 +164,30 @@
         <div class="col-lg-6">
             <div class="card border-0 shadow-sm h-100"><div class="card-body">
                 <h6 class="mb-3">Order Summary</h6>
-                <p class="mb-1 d-flex justify-content-between"><span>Subtotal</span><strong>₹{{ number_format((float) $order->subtotal, 2) }}</strong></p>
+                <p class="mb-1 d-flex justify-content-between"><span>Subtotal</span><strong>₹{{ number_format((float) $order->subtotal, 0) }}</strong></p>
                 @php
                     $shippingTotal = (float) ($order->shipping ?? 0);
-                    $shippingGst = $shippingTotal > 0 ? round($shippingTotal * (18 / 118), 2) : 0;
-                    $shippingBase = $shippingTotal > 0 ? round($shippingTotal - $shippingGst, 2) : 0;
+                    $shippingGst = $shippingTotal > 0 ? round($shippingTotal * (18 / 118)) : 0;
+                    $shippingBase = $shippingTotal > 0 ? round($shippingTotal - $shippingGst) : 0;
                 @endphp
                 <p class="mb-1 d-flex justify-content-between">
                     <span>Shipping Charge <small class="text-muted">(incl. 18% GST)</small></span>
-                    <strong>₹{{ number_format($shippingTotal, 2) }}</strong>
+                    <strong>₹{{ number_format($shippingTotal, 0) }}</strong>
                 </p>
                 @if($shippingTotal > 0)
                     <p class="mb-1 d-flex justify-content-between text-muted small ps-2">
                         <span>&bull; Net Shipping</span>
-                        <span>₹{{ number_format($shippingBase, 2) }}</span>
+                        <span>₹{{ number_format($shippingBase, 0) }}</span>
                     </p>
                     <p class="mb-1 d-flex justify-content-between text-muted small ps-2">
                         <span>&bull; Shipping GST (18%)</span>
-                        <span>₹{{ number_format($shippingGst, 2) }}</span>
+                        <span>₹{{ number_format($shippingGst, 0) }}</span>
                     </p>
                 @endif
-                <p class="mb-1 d-flex justify-content-between"><span>Discount</span><strong>-₹{{ number_format((float) $order->discount, 2) }}</strong></p>
-                <p class="mb-1 d-flex justify-content-between"><span>Tax/GST</span><strong>₹{{ number_format((float) $order->tax_amount, 2) }}</strong></p>
+                <p class="mb-1 d-flex justify-content-between"><span>Discount</span><strong>-₹{{ number_format((float) $order->discount, 0) }}</strong></p>
+                <p class="mb-1 d-flex justify-content-between"><span>Tax/GST</span><strong>₹{{ number_format((float) $order->tax_amount, 0) }}</strong></p>
                 <hr>
-                <p class="mb-0 d-flex justify-content-between"><span>Grand Total</span><strong>₹{{ number_format((float) $order->total, 2) }}</strong></p>
+                <p class="mb-0 d-flex justify-content-between"><span>Grand Total</span><strong>₹{{ number_format((float) $order->total, 0) }}</strong></p>
             </div></div>
         </div>
     </div>

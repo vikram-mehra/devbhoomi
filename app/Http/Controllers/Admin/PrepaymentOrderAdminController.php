@@ -215,10 +215,10 @@ class PrepaymentOrderAdminController extends Controller
                 'activity' => 'Prepayment order updated',
                 'description' => sprintf(
                     'Order updated by Admin. Total: ₹%s (Subtotal: ₹%s, Shipping: ₹%s, Discount: ₹%s), Payment: %s.',
-                    number_format($total, 2),
-                    number_format($subtotal, 2),
-                    number_format($shipping, 2),
-                    number_format($discount, 2),
+                    number_format($total, 0),
+                    number_format($subtotal, 0),
+                    number_format($shipping, 0),
+                    number_format($discount, 0),
                     ucfirst($newPaymentStatus)
                 ),
                 'created_at' => now(),
@@ -291,7 +291,7 @@ class PrepaymentOrderAdminController extends Controller
                 'order_id' => $order->id,
                 'user_id' => auth()->id(),
                 'activity' => 'Payment link emailed',
-                'description' => 'Payment link emailed to '.$recipient.' for ₹'.number_format($order->payableAmount(), 2).'.',
+                'description' => 'Payment link emailed to '.$recipient.' for ₹'.number_format($order->payableAmount(), 0).'.',
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -345,7 +345,7 @@ class PrepaymentOrderAdminController extends Controller
                 'order_id' => $order->id,
                 'user_id' => auth()->id(),
                 'activity' => 'Payment link generated',
-                'description' => 'Payment link generated for ₹'.number_format($order->payableAmount(), 2)
+                'description' => 'Payment link generated for ₹'.number_format($order->payableAmount(), 0)
                     .' (expires '.$expiresAt->timezone(config('app.timezone'))->format('d M Y, h:i A').').',
                 'created_at' => now(),
                 'updated_at' => now(),

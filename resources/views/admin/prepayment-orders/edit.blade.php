@@ -24,7 +24,7 @@
             $phoneDigits = '91'.$phoneDigits;
         }
         $waMessage = $payLink
-            ? rawurlencode("Hello {$order->customerDisplayName()}, please complete your payment of ₹".number_format($payable, 2)." for Devbhoomi Naturals Order #{$order->order_number} using this secure link: {$payLink}")
+            ? rawurlencode("Hello {$order->customerDisplayName()}, please complete your payment of ₹".number_format($payable, 0)." for Devbhoomi Naturals Order #{$order->order_number} using this secure link: {$payLink}")
             : '';
     @endphp
 
@@ -51,7 +51,7 @@
                         </span>
                     </h6>
                     <p class="small text-muted mb-0">
-                        {{ __('Payable Amount:') }} <strong class="text-dark">₹{{ number_format($payable, 2) }}</strong>
+                        {{ __('Payable Amount:') }} <strong class="text-dark">₹{{ number_format($payable, 0) }}</strong>
                         @if($activeLink?->expires_at)
                             · {{ __('Valid until:') }} <strong>{{ $activeLink->expires_at->tz('Asia/Kolkata')->format('d M Y, h:i A') }}</strong>
                         @endif
@@ -246,10 +246,10 @@
                                     <input type="number" name="items[{{ $item->id }}][qty]" value="{{ old('items.'.$item->id.'.qty', $item->qty) }}" min="{{ $order->items->count() > 1 ? 0 : 1 }}" max="99" class="form-control form-control-sm js-item-qty">
                                 </td>
                                 <td>
-                                    <input type="number" step="0.01" min="0" name="items[{{ $item->id }}][unit_price]" value="{{ old('items.'.$item->id.'.unit_price', (float) $item->unit_price) }}" class="form-control form-control-sm js-item-price">
+                                    <input type="number" step="1" min="0" name="items[{{ $item->id }}][unit_price]" value="{{ old('items.'.$item->id.'.unit_price', (int) round((float) $item->unit_price)) }}" class="form-control form-control-sm js-item-price">
                                 </td>
                                 <td class="text-end fw-semibold js-item-total">
-                                    ₹{{ number_format((float) $item->line_total, 2) }}
+                                    ₹{{ number_format((float) $item->line_total, 0) }}
                                 </td>
                             </tr>
                         @endforeach
@@ -260,15 +260,15 @@
                 <div class="row g-3 justify-content-end align-items-end">
                     <div class="col-6 col-md-3 col-lg-2">
                         <label class="form-label small fw-semibold mb-1">{{ __('Shipping Charge (₹)') }}</label>
-                        <input type="number" step="0.01" min="0" name="shipping" id="inputShipping" value="{{ old('shipping', (float) $order->shipping) }}" class="form-control form-control-sm">
+                        <input type="number" step="1" min="0" name="shipping" id="inputShipping" value="{{ old('shipping', (int) round((float) $order->shipping)) }}" class="form-control form-control-sm">
                     </div>
                     <div class="col-6 col-md-3 col-lg-2">
                         <label class="form-label small fw-semibold mb-1">{{ __('Discount (₹)') }}</label>
-                        <input type="number" step="0.01" min="0" name="discount" id="inputDiscount" value="{{ old('discount', (float) $order->discount) }}" class="form-control form-control-sm">
+                        <input type="number" step="1" min="0" name="discount" id="inputDiscount" value="{{ old('discount', (int) round((float) $order->discount)) }}" class="form-control form-control-sm">
                     </div>
                     <div class="col-12 col-md-6 col-lg-4 text-md-end">
-                        <div class="small text-muted">{{ __('Calculated Subtotal:') }} <strong id="calcSubtotal">₹{{ number_format((float) $order->subtotal, 2) }}</strong></div>
-                        <div class="fs-5 fw-bold text-primary">{{ __('Grand Total:') }} <span id="calcTotal">₹{{ number_format((float) $order->total, 2) }}</span></div>
+                        <div class="small text-muted">{{ __('Calculated Subtotal:') }} <strong id="calcSubtotal">₹{{ number_format((float) $order->subtotal, 0) }}</strong></div>
+                        <div class="fs-5 fw-bold text-primary">{{ __('Grand Total:') }} <span id="calcTotal">₹{{ number_format((float) $order->total, 0) }}</span></div>
                     </div>
                 </div>
             </div>
@@ -315,7 +315,7 @@
                             <tr>
                                 <td class="small text-muted">#{{ $pl->id }}</td>
                                 <td><span class="badge bg-{{ $badge }}">{{ $label }}</span></td>
-                                <td class="fw-semibold">₹{{ number_format((float) $pl->amount, 2) }}</td>
+                                <td class="fw-semibold">₹{{ number_format((float) $pl->amount, 0) }}</td>
                                 <td class="small">{{ $pl->creator->name ?? 'System' }}</td>
                                 <td class="small text-muted">{{ $pl->created_at?->tz('Asia/Kolkata')?->format('d M Y, h:i A') ?: '—' }}</td>
                                 <td class="small text-muted">{{ $pl->expires_at?->tz('Asia/Kolkata')?->format('d M Y, h:i A') ?: '—' }}</td>
@@ -339,6 +339,9 @@
     @push('scripts')
     <script>
     document.addEventListener('DOMContentLoaded', function () {
+        function formatRupee(n) {
+            return '₹' + Math.round(n).toLocaleString('en-IN');
+        }
         function recalc() {
             var subtotal = 0;
             document.querySelectorAll('.js-item-row').forEach(function (row) {
@@ -347,15 +350,15 @@
                 var line = Math.max(0, qty * price);
                 subtotal += line;
                 var totalCell = row.querySelector('.js-item-total');
-                if (totalCell) totalCell.textContent = '₹' + line.toFixed(2);
+                if (totalCell) totalCell.textContent = formatRupee(line);
             });
             var shipping = parseFloat(document.getElementById('inputShipping')?.value || 0) || 0;
             var discount = parseFloat(document.getElementById('inputDiscount')?.value || 0) || 0;
             var grand = Math.max(0, subtotal + shipping - discount);
             var subEl = document.getElementById('calcSubtotal');
             var totEl = document.getElementById('calcTotal');
-            if (subEl) subEl.textContent = '₹' + subtotal.toFixed(2);
-            if (totEl) totEl.textContent = '₹' + grand.toFixed(2);
+            if (subEl) subEl.textContent = formatRupee(subtotal);
+            if (totEl) totEl.textContent = formatRupee(grand);
         }
 
         document.querySelectorAll('.js-item-qty, .js-item-price, #inputShipping, #inputDiscount').forEach(function (el) {

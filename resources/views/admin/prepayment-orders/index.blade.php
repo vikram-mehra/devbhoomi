@@ -57,7 +57,7 @@
         <div class="col-6 col-lg">
             <div class="admin-stat-card h-100">
                 <div class="admin-stat-card__label">{{ __('Unpaid Value') }}</div>
-                <div class="admin-stat-card__value">₹{{ number_format($stats['total_amount'], 2) }}</div>
+                <div class="admin-stat-card__value">₹{{ number_format($stats['total_amount'], 0) }}</div>
             </div>
         </div>
         <div class="col-12 col-lg">
@@ -149,7 +149,7 @@
                                     $phoneDigits = '91'.$phoneDigits;
                                 }
                                 $waMessage = $payLink
-                                    ? rawurlencode("Hello {$order->customerDisplayName()}, please complete your payment of ₹".number_format($payable, 2)." for Devbhoomi Naturals Order #{$order->order_number} using this secure link: {$payLink}")
+                                    ? rawurlencode("Hello {$order->customerDisplayName()}, please complete your payment of ₹".number_format($payable, 0)." for Devbhoomi Naturals Order #{$order->order_number} using this secure link: {$payLink}")
                                     : '';
                             @endphp
                             <tr>
@@ -167,7 +167,7 @@
                                     @endif
                                 </td>
                                 <td class="fw-bold text-nowrap">
-                                    ₹{{ number_format($payable, 2) }}
+                                    ₹{{ number_format($payable, 0) }}
                                     @if((float) $order->shipping > 0)
                                         <div class="small fw-normal text-muted">incl. ₹{{ number_format((float) $order->shipping, 0) }} ship</div>
                                     @endif

@@ -9,6 +9,7 @@
         'placed' => 'info',
         'confirmed' => 'primary',
         'processing' => 'primary',
+        'packed' => 'info',
         'cancelled' => 'danger',
         'shipped' => 'secondary',
         'delivered' => 'success',

@@ -178,7 +178,29 @@ class DelhiveryTrackingSyncService
         $this->storeEvents($order, $shipment, $source, $awb);
         $this->syncCourierShipment($order, $shipment, $statusName, $statusType, $awb, $source);
 
+        if ($source === 'webhook' && $this->delhivery->shipmentIndicatesStorePickup($shipment)) {
+            $this->sendDispatchMailOnPickup($order->fresh() ?: $order);
+        }
+
         return true;
+    }
+
+    protected function sendDispatchMailOnPickup(Order $order): void
+    {
+        if ($order->dispatched_mail_sent_at) {
+            return;
+        }
+
+        try {
+            app(OrderDispatchMailService::class)->sendIfDispatched($order, false);
+        } catch (\Throwable $e) {
+            Log::error('Automatic dispatch email after Delhivery pickup failed.', [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'error' => $e->getMessage(),
+            ]);
+            report($e);
+        }
     }
 
     /**
@@ -224,8 +246,9 @@ class DelhiveryTrackingSyncService
             'pending' => 1,
             'confirmed' => 2,
             'processing' => 3,
-            'shipped' => 4,
-            'delivered' => 5,
+            'packed' => 4,
+            'shipped' => 5,
+            'delivered' => 6,
             'returned' => 6,
             'cancelled' => 6,
         ];

@@ -314,6 +314,7 @@
                                         $badgeClass = match($order->status) {
                                             'delivered' => 'bg-success',
                                             'shipped' => 'bg-info text-dark',
+                                            'packed' => 'bg-info',
                                             'processing' => 'bg-primary',
                                             'confirmed' => 'bg-secondary',
                                             'cancelled' => 'bg-danger',

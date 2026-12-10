@@ -266,6 +266,7 @@ class Order extends Model
             'placed' => __('Placed'),
             'confirmed' => __('Confirmed'),
             'processing' => __('Processing'),
+            'packed' => __('Packed'),
             'shipped' => __('Shipped'),
             'delivered' => __('Delivered'),
             'cancelled' => __('Cancelled'),
@@ -295,7 +296,7 @@ class Order extends Model
      */
     public static function fulfillmentTimelineKeys(): array
     {
-        return ['pending', 'confirmed', 'processing', 'shipped', 'delivered'];
+        return ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'delivered'];
     }
 
     public static function paymentStatusOptions(): array

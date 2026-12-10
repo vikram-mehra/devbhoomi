@@ -221,6 +221,8 @@ class CouponService
                 $context['items'] = $order->relationLoaded('items') ? $order->items : null;
             }
 
+            $this->releaseOtherCustomerReservations($locked, $context);
+
             $subtotal = (float) ($context['cart_subtotal'] ?? ((float) $order->subtotal + (float) $order->tax_amount));
             $eligible = $this->eligibleAmount($locked, $subtotal, $context['items'] ?? null);
             $this->assertCouponUsable($locked, $subtotal, $context, $eligible);
@@ -607,6 +609,9 @@ class CouponService
             return $redeemed;
         }
 
+        $user = $context['user'] ?? null;
+        $guestKey = $context['guest_key'] ?? $this->guestKey($user);
+
         $reserved = CouponUsage::query()
             ->where('coupon_id', $coupon->id)
             ->where('status', CouponUsage::STATUS_RESERVED)
@@ -620,6 +625,20 @@ class CouponService
                 $q->where(function ($inner) use ($context) {
                     $inner->whereNull('sale_id')
                         ->orWhere('sale_id', '!=', $context['exclude_sale_id']);
+                });
+            })
+            ->when($user || $guestKey, function ($q) use ($user, $guestKey) {
+                $q->where(function ($inner) use ($user, $guestKey) {
+                    if ($user) {
+                        $inner->where(function ($row) use ($user) {
+                            $row->whereNull('user_id')->orWhere('user_id', '!=', $user->id);
+                        });
+                    }
+                    if ($guestKey) {
+                        $inner->where(function ($row) use ($guestKey) {
+                            $row->whereNull('guest_key')->orWhere('guest_key', '!=', $guestKey);
+                        });
+                    }
                 });
             })
             ->count();
@@ -640,7 +659,7 @@ class CouponService
 
         return CouponUsage::query()
             ->where('coupon_id', $coupon->id)
-            ->whereIn('status', [CouponUsage::STATUS_RESERVED, CouponUsage::STATUS_REDEEMED])
+            ->where('status', CouponUsage::STATUS_REDEEMED)
             ->when(! empty($context['exclude_order_id']), fn ($q) => $q->where(function ($inner) use ($context) {
                 $inner->whereNull('order_id')->orWhere('order_id', '!=', $context['exclude_order_id']);
             }))
@@ -655,6 +674,61 @@ class CouponService
                 }
             })
             ->count();
+    }
+
+    /**
+     * Move an unpaid per-user hold onto a new checkout so the customer can reuse the coupon.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    protected function releaseOtherCustomerReservations(Coupon $coupon, array $context): void
+    {
+        $user = $context['user'] ?? null;
+        $guestKey = $context['guest_key'] ?? null;
+        if (! $user && ! $guestKey) {
+            return;
+        }
+
+        $usages = CouponUsage::query()
+            ->where('coupon_id', $coupon->id)
+            ->where('status', CouponUsage::STATUS_RESERVED)
+            ->when(! empty($context['exclude_order_id']), fn ($q) => $q->where(function ($inner) use ($context) {
+                $inner->whereNull('order_id')->orWhere('order_id', '!=', $context['exclude_order_id']);
+            }))
+            ->when(! empty($context['exclude_sale_id']), fn ($q) => $q->where(function ($inner) use ($context) {
+                $inner->whereNull('sale_id')->orWhere('sale_id', '!=', $context['exclude_sale_id']);
+            }))
+            ->where(function ($q) use ($user, $guestKey) {
+                if ($user) {
+                    $q->where('user_id', $user->id);
+                }
+                if ($guestKey) {
+                    $q->orWhere('guest_key', $guestKey);
+                }
+            })
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($usages as $usage) {
+            $this->releaseUsageRow($usage, false);
+            if ($usage->order_id) {
+                $this->detachCouponFromUnpaidOrder(Order::query()->find($usage->order_id));
+            }
+        }
+    }
+
+    protected function detachCouponFromUnpaidOrder(?Order $order): void
+    {
+        if (! $order || $order->payment_status === 'paid') {
+            return;
+        }
+
+        $discount = (float) $order->discount;
+        $order->forceFill([
+            'coupon_code' => null,
+            'discount' => 0,
+            'total' => max(0, (float) $order->total + $discount),
+        ])->save();
     }
 
     /**

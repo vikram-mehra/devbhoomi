@@ -116,6 +116,68 @@ class DelhiveryService
     }
 
     /**
+     * True when Delhivery reports the parcel was picked up from the origin (our store).
+     *
+     * @param  array<string, mixed>  $shipment
+     */
+    public function shipmentIndicatesStorePickup(array $shipment): bool
+    {
+        $status = is_array($shipment['Status'] ?? null) ? $shipment['Status'] : [];
+        if ($this->textIndicatesStorePickup(
+            (string) ($status['Status'] ?? ''),
+            (string) ($status['StatusType'] ?? ''),
+            (string) ($status['Instructions'] ?? '')
+        )) {
+            return true;
+        }
+
+        foreach ($shipment['Scans'] ?? [] as $row) {
+            $detail = is_array($row['ScanDetail'] ?? null) ? $row['ScanDetail'] : (is_array($row) ? $row : []);
+            if ($this->textIndicatesStorePickup(
+                (string) ($detail['Scan'] ?? ($detail['Status'] ?? '')),
+                (string) ($detail['ScanType'] ?? ($detail['StatusType'] ?? '')),
+                (string) ($detail['Instructions'] ?? '')
+            )) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function textIndicatesStorePickup(string $name, string $type = '', string $instructions = ''): bool
+    {
+        $haystack = strtolower(trim($name.' '.$instructions));
+        $scanType = strtoupper(trim($type));
+
+        if ($haystack === '') {
+            return in_array($scanType, ['PU', 'PP', 'X-PPOM'], true);
+        }
+
+        if (str_contains($haystack, 'not picked')
+            || str_contains($haystack, 'not-picked')
+            || str_contains($haystack, 'pickup pending')
+            || str_contains($haystack, 'pending pickup')
+            || str_contains($haystack, 'pickup scheduled')
+            || str_contains($haystack, 'failed pickup')
+            || str_contains($haystack, 'pickup failed')
+        ) {
+            return false;
+        }
+
+        if (str_contains($haystack, 'picked up')
+            || str_contains($haystack, 'package picked')
+            || str_contains($haystack, 'shipment picked')
+            || str_contains($haystack, 'pickup done')
+            || preg_match('/\bpicked\b/', $haystack)
+        ) {
+            return true;
+        }
+
+        return in_array($scanType, ['PU', 'PP', 'X-PPOM'], true);
+    }
+
+    /**
      * @param  array<string, mixed>  $query
      * @return array{ok: bool, shipment: ?array<string, mixed>, error: ?string, http_status: ?int}
      */

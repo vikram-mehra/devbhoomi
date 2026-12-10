@@ -8,6 +8,7 @@
         'delivered' => 'success',
         'pending' => 'warning',
         'processing' => 'primary',
+        'packed' => 'info',
         'cancelled' => 'danger',
         'confirmed' => 'info',
         'shipped' => 'secondary',
@@ -90,14 +91,15 @@
         </div>
     </div>
 
-    <form method="post" action="{{ route('admin.orders.bulk-status') }}" class="card border-0 shadow-sm admin-data-card admin-orders-card mb-4">
+    <form method="post" action="{{ route('admin.orders.bulk-status') }}" class="card border-0 shadow-sm admin-data-card admin-orders-card mb-4" data-orders-bulk-form>
         @csrf
+        <input type="hidden" name="status" id="bulkOrderStatus" value="{{ request('order_status') }}">
         <div class="card-header admin-orders-toolbar">
             <strong class="admin-orders-toolbar__title">Orders</strong>
             <div class="admin-orders-toolbar__row">
                 <div class="admin-status-search" data-admin-status-search>
                     <label class="visually-hidden" for="orderStatusSearch">{{ __('Search status') }}</label>
-                    <select id="orderStatusSearch" name="order_status" form="ordersFilterForm" class="form-select form-select-sm admin-status-search__native" aria-label="{{ __('Search status') }}" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+                    <select id="orderStatusSearch" name="order_status" form="ordersFilterForm" class="form-select form-select-sm admin-status-search__native" aria-label="{{ __('Search status') }}">
                         <option value="">{{ __('Search status') }}</option>
                         @foreach(\App\Models\Order::adminStatusOptions() as $k => $v)
                             <option value="{{ $k }}" @selected(request('order_status') === $k)>{{ $v }}</option>
@@ -121,7 +123,7 @@
                         </div>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Update Selected</button>
+                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap" data-update-selected>Update Selected</button>
                 <button type="submit" formaction="{{ route('admin.orders.bulk-shipping') }}" class="btn btn-sm btn-outline-success text-nowrap">Save Shipping Selected</button>
                 @if(!empty($couriers))
                     <div class="d-inline-flex align-items-center flex-nowrap gap-2 ms-lg-2 ps-lg-2 border-start">
@@ -255,7 +257,6 @@
     var input = root.querySelector('.admin-status-search__input');
     var empty = root.querySelector('.admin-status-search__empty');
     var label = root.querySelector('.admin-status-search__label');
-    var form = document.getElementById('ordersFilterForm');
     var options = Array.prototype.slice.call(root.querySelectorAll('.admin-status-search__option'));
     if (!toggle || !menu || !input) return;
     if (enhanced) enhanced.hidden = false;
@@ -289,14 +290,21 @@
         });
         if (empty) empty.hidden = visible > 0;
     }
+    function syncBulkStatus(value) {
+        var bulk = document.getElementById('bulkOrderStatus');
+        if (bulk) bulk.value = value || '';
+    }
     function applyStatus(value, text) {
         if (native) native.value = value || '';
         if (label) label.textContent = text || @json(__('Search status'));
+        syncBulkStatus(value);
         closeMenu();
-        if (form) {
-            if (typeof form.requestSubmit === 'function') form.requestSubmit();
-            else form.submit();
-        }
+    }
+    if (native) {
+        native.addEventListener('change', function () {
+            syncBulkStatus(native.value);
+        });
+        syncBulkStatus(native.value);
     }
 
     toggle.addEventListener('click', function (e) {
@@ -353,6 +361,32 @@
         }
     });
     refresh();
+    var updateBtn = document.querySelector('[data-update-selected]');
+    if (updateBtn) {
+        updateBtn.addEventListener('click', function (e) {
+            var n = selected().length;
+            var statusEl = document.getElementById('bulkOrderStatus');
+            var nativeStatus = document.getElementById('orderStatusSearch');
+            var status = (statusEl && statusEl.value) || (nativeStatus && nativeStatus.value) || '';
+            if (statusEl) statusEl.value = status;
+            if (!n) {
+                e.preventDefault();
+                alert('Select at least one order.');
+                return;
+            }
+            if (!status) {
+                e.preventDefault();
+                alert('Choose a status, then click Update Selected.');
+                return;
+            }
+            var statusLabel = nativeStatus && nativeStatus.selectedOptions[0]
+                ? nativeStatus.selectedOptions[0].text
+                : status;
+            if (!confirm('Set ' + n + ' selected order' + (n === 1 ? '' : 's') + ' to “' + statusLabel + '”?')) {
+                e.preventDefault();
+            }
+        });
+    }
     if (createBtn) {
         createBtn.addEventListener('click', function (e) {
             var n = selected().length;

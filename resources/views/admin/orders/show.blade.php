@@ -48,7 +48,7 @@
         <div class="row g-2">
             <div class="col-lg-8">
                 <div class="d-flex flex-wrap gap-2">
-                    @foreach(['confirmed' => 'Confirm Order', 'processing' => 'Mark as Processing', 'shipped' => 'Mark as Shipped', 'delivered' => 'Mark as Delivered', 'cancelled' => 'Cancel Order'] as $status => $label)
+                    @foreach(['confirmed' => 'Confirm Order', 'processing' => 'Mark as Processing', 'packed' => 'Mark as Packed', 'shipped' => 'Mark as Shipped', 'delivered' => 'Mark as Delivered', 'cancelled' => 'Cancel Order'] as $status => $label)
                         <form method="post" action="{{ route('admin.orders.status', $order) }}">
                             @csrf
                             <input type="hidden" name="status" value="{{ $status }}">

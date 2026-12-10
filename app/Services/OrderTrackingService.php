@@ -164,6 +164,7 @@ class OrderTrackingService
                 'pending' => $order->created_at,
                 'confirmed' => $order->confirmed_at ?: ($idx <= $current ? $order->created_at : null),
                 'processing' => $idx <= $current ? ($order->confirmed_at ?: $order->created_at) : null,
+                'packed' => $idx <= $current ? ($order->confirmed_at ?: $order->created_at) : null,
                 'shipped' => $order->shipped_at,
                 'delivered' => $order->delivered_at,
                 default => null,
@@ -219,6 +220,7 @@ class OrderTrackingService
             'pending' => __('Order received and awaiting confirmation.'),
             'confirmed' => __('Payment and order details confirmed.'),
             'processing' => __('Items are being packed at our facility.'),
+            'packed' => __('Order is packed and ready for dispatch.'),
             'shipped' => $order->tracking_id
                 ? __('Handed to :courier. AWB :awb', ['courier' => $order->courier_name ?: __('courier'), 'awb' => $order->tracking_id])
                 : __('Handed to the courier partner.'),

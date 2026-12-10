@@ -85,6 +85,33 @@ class CouponUsageTrackingTest extends TestCase
         $this->coupons->resolveForCart($coupon->code, 200, ['user' => $userB]);
     }
 
+    public function test_unpaid_reservation_does_not_block_same_user_per_user_limit(): void
+    {
+        $coupon = $this->makeCoupon(['per_user_limit' => 1, 'usage_limit' => 1]);
+        $user = $this->makeUser();
+        $orderA = $this->makeOrder($user, $coupon, 'unpaid', 'pending', 'ORD-UNPAID');
+
+        $this->coupons->reserveForOrder($coupon, $orderA, 20, [
+            'user' => $user,
+            'cart_subtotal' => 200,
+            'items' => [],
+        ]);
+
+        $resolved = $this->coupons->resolveForCart($coupon->code, 200, ['user' => $user, 'items' => []]);
+        $this->assertSame($coupon->code, $resolved['coupon']->code);
+
+        $orderB = $this->makeOrder($user, $coupon, 'unpaid', 'pending', 'ORD-RETRY');
+        $this->coupons->reserveForOrder($coupon, $orderB, 20, [
+            'user' => $user,
+            'cart_subtotal' => 200,
+            'items' => [],
+        ]);
+
+        $this->assertSame(CouponUsage::STATUS_RELEASED, CouponUsage::query()->where('order_id', $orderA->id)->value('status'));
+        $this->assertSame(CouponUsage::STATUS_RESERVED, CouponUsage::query()->where('order_id', $orderB->id)->value('status'));
+        $this->assertNull($orderA->fresh()->coupon_code);
+    }
+
     public function test_per_user_limit_is_enforced(): void
     {
         $coupon = $this->makeCoupon(['per_user_limit' => 1, 'usage_limit' => 10]);

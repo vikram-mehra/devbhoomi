@@ -200,6 +200,10 @@ class OrderAdminController extends Controller
 
     public function bulkUpdateStatus(Request $request)
     {
+        if (! $request->filled('status') && $request->filled('order_status')) {
+            $request->merge(['status' => $request->input('order_status')]);
+        }
+
         $validated = $request->validate([
             'order_ids' => ['required', 'array', 'min:1'],
             'order_ids.*' => ['integer', Rule::exists('orders', 'id')],

@@ -183,7 +183,7 @@
                                     <span class="text-muted">+{{ $o->items->count() - 2 }}</span>
                                 @endif
                             </td>
-                            <td class="fw-semibold text-nowrap">₹{{ number_format((float) $o->total, 2) }}</td>
+                            <td class="fw-semibold text-nowrap">₹{{ number_format((float) $o->total, 0) }}</td>
                             <td><span class="badge bg-{{ $o->payment_status === 'paid' ? 'success' : ($o->payment_status === 'failed' ? 'danger' : 'warning text-dark') }}">{{ ucfirst((string) $o->payment_status) }}</span></td>
                             <td><span class="badge bg-{{ $statusClasses[$o->status] ?? 'secondary' }}">{{ \App\Models\Order::statusLabel($o->status) }}</span></td>
                             <td>

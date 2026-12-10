@@ -236,11 +236,6 @@ class DelhiveryShippingLabelService
 
     private function formatAmount(float $amount): string
     {
-        $rounded = round($amount, 2);
-        if (abs($rounded - round($rounded)) < 0.005) {
-            return (string) (int) round($rounded);
-        }
-
-        return number_format($rounded, 2, '.', '');
+        return number_format((int) round($amount), 0, '.', '');
     }
 }

@@ -18,7 +18,7 @@ class CartSpendOfferService
      */
     public function progress(float $subtotal): array
     {
-        $subtotal = max(0.0, round($subtotal, 2));
+        $subtotal = max(0.0, (float) \App\Support\Rupee::round($subtotal));
         $coupons = $this->isEnabled() ? $this->trackerCoupons() : collect();
 
         $empty = [
@@ -96,7 +96,7 @@ class CartSpendOfferService
     public function combineWithCoupon(float $subtotal, float $couponDiscount, ?Coupon $coupon = null): array
     {
         $progress = $this->progress($subtotal);
-        $couponAmt = max(0.0, round($couponDiscount, 2));
+        $couponAmt = max(0.0, (float) \App\Support\Rupee::round($couponDiscount));
         if ($coupon && $coupon->type === 'percent' && $couponAmt > 0) {
             $progress['discount_percent'] = (float) $coupon->value;
         }

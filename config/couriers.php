@@ -41,6 +41,19 @@ return [
             'client' => env('DELHIVERY_CLIENT'),
             'timeout' => (int) env('DELHIVERY_TIMEOUT', 30),
             'webhook_token' => env('DELHIVERY_WEBHOOK_TOKEN'),
+            'track_url' => 'https://www.delhivery.com/track/package/{awb}',
+        ],
+
+        'shadowfax' => [
+            'name' => 'Shadowfax',
+            'enabled' => filter_var(env('COURIER_SHADOWFAX_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'adapter' => App\Services\Courier\Adapters\ShadowfaxAdapter::class,
+            'api_url' => env('SHADOWFAX_API_URL', 'https://dale.shadowfax.in'),
+            'api_token' => env('SHADOWFAX_API_TOKEN'),
+            'warehouse_id' => env('SHADOWFAX_WAREHOUSE_ID'),
+            'timeout' => (int) env('SHADOWFAX_TIMEOUT', 30),
+            'webhook_token' => env('SHADOWFAX_WEBHOOK_TOKEN'),
+            'track_url' => 'https://track.shadowfax.in/?awb={awb}',
         ],
 
         'bluedart' => [
@@ -56,6 +69,7 @@ return [
             'login_id' => env('BLUEDART_LOGIN_ID'),
             'timeout' => (int) env('BLUEDART_TIMEOUT', 30),
             'webhook_token' => env('BLUEDART_WEBHOOK_TOKEN'),
+            'track_url' => 'https://www.bluedart.com/tracking/{awb}',
         ],
 
     ],

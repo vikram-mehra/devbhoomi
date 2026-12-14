@@ -165,18 +165,18 @@ class AbandonedCartReminderService
             return false;
         }
 
-        $subtotal = round($validItems->sum(function (CartItem $item) {
-            return $item->variant->effectivePrice() * $item->qty;
-        }), 2);
+        $subtotal = \App\Support\Rupee::round($validItems->sum(function (CartItem $item) {
+            return $item->cartUnitPrice() * $item->qty;
+        }));
         $emailItems = $validItems->map(function (CartItem $item) {
-            $unitPrice = $item->variant->effectivePrice();
+            $unitPrice = $item->cartUnitPrice();
 
             return [
                 'name' => $item->variant->product->name,
                 'image_url' => $item->variant->variantImageUrl(),
                 'variant_label' => $item->variant->label(),
                 'qty' => $item->qty,
-                'line_total' => round($unitPrice * $item->qty, 2),
+                'line_total' => \App\Support\Rupee::round($unitPrice * $item->qty),
             ];
         });
 

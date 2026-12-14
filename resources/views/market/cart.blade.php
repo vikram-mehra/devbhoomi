@@ -164,7 +164,7 @@ input.js-cart-qty-input {
                     @php
                         $v = $item->variant;
                         $p = $v->product;
-                        $unit = $v->effectivePrice();
+                        $unit = $item->cartUnitPrice();
                         $cartImg = \App\Models\Product::publicImageUrl($p->images->first()?->path) ?? $p->namedPlaceholderUrl();
                         $stock = max(0, (int) ($v->stock_qty ?? 10));
                         $maxAllowed = min(10, $stock);
@@ -213,7 +213,7 @@ input.js-cart-qty-input {
                                     </form>
                                     
                                     @php
-                                        $cartCompareUnit = ($p->flashSale && $v && (float) $v->unitPrice() > $unit)
+                                        $cartCompareUnit = ($v && (float) $v->unitPrice() > $unit)
                                             ? (float) $v->unitPrice()
                                             : null;
                                         $offerPct = (float) (($spend_offer['discount_percent'] ?? 0));
@@ -569,7 +569,7 @@ input.js-cart-qty-input {
             {
                 item_id: {!! json_encode($citem->variant->sku ?: $citem->variant->id, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!},
                 item_name: {!! json_encode($citem->variant->product->name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!},
-                price: {{ (float) $citem->variant->effectivePrice() }},
+                price: {{ (float) $citem->cartUnitPrice() }},
                 quantity: {{ (int) $citem->qty }},
                 item_variant: {!! json_encode($citem->variant->label(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}
             },

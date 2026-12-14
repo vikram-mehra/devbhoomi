@@ -1,0 +1,365 @@
+<?php
+
+namespace App\Services\Courier\Adapters;
+
+use App\Enums\ShipmentStatus;
+use App\Models\Shipment;
+use App\Services\Courier\Clients\ShadowfaxClient;
+use App\Services\Courier\DTOs\AddressData;
+use App\Services\Courier\DTOs\LabelResult;
+use App\Services\Courier\DTOs\ServiceabilityResult;
+use App\Services\Courier\DTOs\ShipmentRequest;
+use App\Services\Courier\DTOs\ShipmentResult;
+use App\Services\Courier\DTOs\TrackingResult;
+use App\Services\Courier\Exceptions\ShipmentCreationException;
+use App\Services\Courier\Support\CourierHttp;
+use App\Services\Courier\Support\StatusMapper;
+
+class ShadowfaxAdapter extends AbstractCourierAdapter
+{
+    protected ShadowfaxClient $client;
+
+    public function __construct(array $config, ?ShadowfaxClient $client = null)
+    {
+        parent::__construct($config);
+        $this->client = $client ?: new ShadowfaxClient($config);
+    }
+
+    public function key(): string
+    {
+        return 'shadowfax';
+    }
+
+    public function createShipment(ShipmentRequest $request): ShipmentResult
+    {
+        try {
+            $response = $this->client->createOrder($this->buildOrderPayload($request));
+        } catch (\Throwable $e) {
+            return ShipmentResult::fail($request->orderId, $request->orderNumber, $this->safeMessage($e), 'api_error');
+        }
+
+        return $this->mapCreateResponse($request, $response);
+    }
+
+    public function cancelShipment(Shipment $shipment): ShipmentResult
+    {
+        $awb = $shipment->trackingNumber();
+        if (! $awb) {
+            return ShipmentResult::fail((int) $shipment->order_id, (string) optional($shipment->order)->order_number, 'Missing AWB.', 'missing_awb');
+        }
+
+        try {
+            $response = $this->client->cancel($awb);
+        } catch (\Throwable $e) {
+            return ShipmentResult::fail((int) $shipment->order_id, (string) optional($shipment->order)->order_number, $this->safeMessage($e), 'api_error');
+        }
+
+        return new ShipmentResult(true, (int) $shipment->order_id, optional($shipment->order)->order_number, $shipment->shipment_id, $awb, null, null, ShipmentStatus::CANCELLED, 'Cancelled', null, $response);
+    }
+
+    public function trackShipment(string $awb): TrackingResult
+    {
+        try {
+            $response = $this->client->track($awb);
+        } catch (\Throwable $e) {
+            return new TrackingResult(false, $awb, null, null, null, $this->safeMessage($e));
+        }
+
+        $data = $this->dataBag($response);
+        $statusName = (string) ($data['current_status'] ?? $data['status'] ?? $data['order_status'] ?? data_get($response, 'current_status') ?? '');
+        $location = (string) ($data['location'] ?? $data['current_location'] ?? '');
+
+        return new TrackingResult(
+            true,
+            (string) ($this->extractAwb($response) ?: $awb),
+            $this->normalizeTrackingStatus($statusName),
+            $statusName !== '' ? $statusName : null,
+            $location !== '' ? $location : null,
+            null,
+            $this->mapEvents($response),
+            $response
+        );
+    }
+
+    public function generateLabel(Shipment $shipment): LabelResult
+    {
+        $awb = $shipment->trackingNumber();
+        if (! $awb) {
+            return new LabelResult(false, null, 'Missing AWB.');
+        }
+
+        try {
+            $response = $this->client->packingSlip($awb);
+        } catch (\Throwable $e) {
+            return new LabelResult(false, null, $this->safeMessage($e));
+        }
+
+        $url = (string) (
+            data_get($response, 'data.label_url')
+            ?: data_get($response, 'data.packing_slip_url')
+            ?: data_get($response, 'label_url')
+            ?: data_get($response, 'packing_slip_url')
+            ?: ''
+        );
+
+        return new LabelResult($url !== '', $url !== '' ? $url : null, $url !== '' ? null : 'Label URL missing.', $response);
+    }
+
+    public function checkServiceability(string $pincode, float $weight, string $paymentMethod): ServiceabilityResult
+    {
+        $pickup = preg_replace('/\D+/', '', (string) config('couriers.pickup.pincode', '')) ?? '';
+        if ($pickup === '') {
+            $pickup = $pincode;
+        }
+
+        try {
+            $response = $this->client->serviceability($pickup, $pincode);
+        } catch (\Throwable $e) {
+            return new ServiceabilityResult(false, $this->safeMessage($e));
+        }
+
+        $ok = (bool) (
+            data_get($response, 'data.serviceable')
+            ?? data_get($response, 'serviceable')
+            ?? data_get($response, 'data.is_serviceable')
+            ?? false
+        );
+
+        return new ServiceabilityResult($ok, $ok ? 'Serviceable' : 'Not serviceable', $response);
+    }
+
+    public function parseWebhook(array $payload): TrackingResult
+    {
+        $awb = trim((string) (
+            $payload['awb_number']
+            ?? $payload['awb']
+            ?? data_get($payload, 'data.awb_number')
+            ?? ''
+        ));
+        $statusName = trim((string) (
+            $payload['current_status']
+            ?? $payload['status']
+            ?? data_get($payload, 'data.current_status')
+            ?? ''
+        ));
+
+        return new TrackingResult(
+            $awb !== '',
+            $awb !== '' ? $awb : null,
+            $statusName !== '' ? $this->normalizeTrackingStatus($statusName) : null,
+            $statusName !== '' ? $statusName : null,
+            (string) ($payload['location'] ?? $payload['current_location'] ?? ''),
+            $awb !== '' ? null : 'Unrecognized Shadowfax webhook.',
+            [],
+            $payload
+        );
+    }
+
+    public function normalizeTrackingStatus(string $courierStatus, ?string $statusType = null): string
+    {
+        return StatusMapper::shadowfax($courierStatus, $statusType);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function buildOrderPayload(ShipmentRequest $request): array
+    {
+        $weightKg = max(0.1, round((float) $request->package->weight, 3));
+        $paymentMode = $request->isCod() ? 'COD' : 'Prepaid';
+        $cod = $request->isCod() ? round($request->codAmount, 2) : 0.0;
+        $value = round($request->orderValue, 2);
+
+        $payload = [
+            'order_type' => 'marketplace',
+            'order_details' => [
+                'client_order_id' => $request->orderNumber,
+                'actual_weight' => $weightKg,
+                'volumetric_weight' => $weightKg,
+                'product_value' => $value,
+                'payment_mode' => $paymentMode,
+                'cod_amount' => $cod,
+                'total_amount' => $value,
+            ],
+            'pickup_details' => $this->addressPayload($request->shipper),
+            'drop_details' => $this->addressPayload($request->consignee),
+            'customer_details' => $this->addressPayload($request->consignee),
+            'return_details' => array_merge($this->addressPayload($request->shipper), [
+                'return_type' => 'origin',
+            ]),
+            'product_details' => [[
+                'sku_name' => $request->productDescription,
+                'name' => $request->productDescription,
+                'sku_id' => $request->orderNumber,
+                'price' => $value,
+                'quantity' => max(1, (int) $request->package->quantity),
+                'hsn_code' => $request->hsnCode,
+                'invoice_no' => $request->invoiceNumber ?: $request->orderNumber,
+            ]],
+        ];
+
+        $warehouseId = trim((string) ($this->config['warehouse_id'] ?? ''));
+        if ($warehouseId !== '') {
+            $payload['warehouse_id'] = is_numeric($warehouseId) ? (int) $warehouseId : $warehouseId;
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function addressPayload(AddressData $address): array
+    {
+        return [
+            'name' => $address->name,
+            'contact' => $address->phone,
+            'phone' => $address->phone,
+            'address_line_1' => $address->line(),
+            'address_line_2' => (string) $address->addressLine2,
+            'city' => $address->city,
+            'state' => $address->state,
+            'pincode' => $address->pincode,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $response
+     */
+    protected function mapCreateResponse(ShipmentRequest $request, array $response): ShipmentResult
+    {
+        $awb = $this->extractAwb($response);
+        $shipmentId = (string) (
+            data_get($response, 'data.sfx_order_id')
+            ?: data_get($response, 'data.order_id')
+            ?: data_get($response, 'sfx_order_id')
+            ?: data_get($response, 'order_id')
+            ?: $awb
+        );
+
+        if ($awb === '') {
+            return ShipmentResult::fail(
+                $request->orderId,
+                $request->orderNumber,
+                $this->createFailureMessage($response),
+                'create_failed',
+                $response
+            );
+        }
+
+        $label = (string) (
+            data_get($response, 'data.label_url')
+            ?: data_get($response, 'label_url')
+            ?: ''
+        );
+
+        return ShipmentResult::ok(
+            $request->orderId,
+            $request->orderNumber,
+            $awb,
+            $response,
+            $shipmentId !== '' ? $shipmentId : $awb,
+            $label !== '' ? $label : null
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $response
+     */
+    protected function extractAwb(array $response): string
+    {
+        $candidates = [
+            data_get($response, 'data.awb_number'),
+            data_get($response, 'data.awb'),
+            data_get($response, 'data.awbNumber'),
+            data_get($response, 'awb_number'),
+            data_get($response, 'awb'),
+            data_get($response, 'awbNumber'),
+        ];
+
+        foreach ($candidates as $value) {
+            $awb = trim((string) $value);
+            if ($awb !== '') {
+                return $awb;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * @param  array<string, mixed>  $response
+     */
+    protected function createFailureMessage(array $response): string
+    {
+        $hint = CourierHttp::errorHint($response);
+        if ($hint !== '') {
+            return $hint;
+        }
+
+        $nested = data_get($response, 'data.message') ?: data_get($response, 'errors.0');
+        if (is_string($nested) && trim($nested) !== '') {
+            return trim($nested);
+        }
+
+        return 'Shadowfax shipment creation failed.';
+    }
+
+    /**
+     * @param  array<string, mixed>  $response
+     * @return array<string, mixed>
+     */
+    protected function dataBag(array $response): array
+    {
+        $data = $response['data'] ?? null;
+
+        return is_array($data) ? $data : $response;
+    }
+
+    /**
+     * @param  array<string, mixed>  $response
+     * @return list<array<string, mixed>>
+     */
+    protected function mapEvents(array $response): array
+    {
+        $scans = data_get($response, 'data.scans')
+            ?? data_get($response, 'data.tracking_details')
+            ?? data_get($response, 'scans')
+            ?? [];
+
+        if (! is_array($scans)) {
+            return [];
+        }
+
+        $events = [];
+        foreach ($scans as $scan) {
+            if (! is_array($scan)) {
+                continue;
+            }
+            $status = (string) ($scan['status'] ?? $scan['event'] ?? $scan['remark'] ?? '');
+            $events[] = [
+                'status' => $status !== '' ? $this->normalizeTrackingStatus($status) : null,
+                'courier_status' => $status !== '' ? $status : null,
+                'description' => (string) ($scan['remarks'] ?? $scan['comment'] ?? $status),
+                'location' => (string) ($scan['location'] ?? $scan['city'] ?? ''),
+                'event_time' => $scan['event_time'] ?? $scan['timestamp'] ?? $scan['created_at'] ?? null,
+            ];
+        }
+
+        return $events;
+    }
+
+    protected function safeMessage(\Throwable $e): string
+    {
+        if ($e instanceof ShipmentCreationException) {
+            return $e->getMessage();
+        }
+
+        $hint = trim($e->getMessage());
+        if ($hint !== '' && ! preg_match('/token|password|secret|authorization/i', $hint)) {
+            return $hint;
+        }
+
+        return 'Courier request failed. Please try again or check courier configuration.';
+    }
+}

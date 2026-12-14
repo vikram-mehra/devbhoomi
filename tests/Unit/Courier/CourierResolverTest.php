@@ -4,6 +4,7 @@ namespace Tests\Unit\Courier;
 
 use App\Services\Courier\Adapters\BlueDartAdapter;
 use App\Services\Courier\Adapters\DelhiveryAdapter;
+use App\Services\Courier\Adapters\ShadowfaxAdapter;
 use App\Services\Courier\CourierResolver;
 use App\Services\Courier\Exceptions\CourierNotSupportedException;
 use Tests\TestCase;
@@ -15,6 +16,7 @@ class CourierResolverTest extends TestCase
         $resolver = $this->app->make(CourierResolver::class);
 
         $this->assertInstanceOf(DelhiveryAdapter::class, $resolver->resolve('delhivery'));
+        $this->assertInstanceOf(ShadowfaxAdapter::class, $resolver->resolve('shadowfax'));
         $this->assertInstanceOf(BlueDartAdapter::class, $resolver->resolve('bluedart'));
     }
 

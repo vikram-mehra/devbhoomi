@@ -169,15 +169,15 @@ class CouponService
         }
 
         if ($coupon->type === 'percent') {
-            $discount = round($subtotal * ((float) $coupon->value / 100), 2);
+            $discount = $subtotal * ((float) $coupon->value / 100);
             if ($coupon->max_discount) {
                 $discount = min($discount, (float) $coupon->max_discount);
             }
 
-            return round(min($discount, $subtotal), 2);
+            return \App\Support\Rupee::round(min($discount, $subtotal));
         }
 
-        return round(min((float) $coupon->value, $subtotal), 2);
+        return \App\Support\Rupee::round(min((float) $coupon->value, $subtotal));
     }
 
     /**
@@ -807,10 +807,13 @@ class CouponService
         if (isset($line->line_total)) {
             return (float) $line->line_total;
         }
-        $variant = $line->variant ?? null;
         $qty = (int) ($line->qty ?? $line->quantity ?? 1);
+        if (method_exists($line, 'cartUnitPrice')) {
+            return \App\Support\Rupee::round($line->cartUnitPrice() * $qty);
+        }
+        $variant = $line->variant ?? null;
         if ($variant && method_exists($variant, 'effectivePrice')) {
-            return round((float) $variant->effectivePrice() * $qty, 2);
+            return \App\Support\Rupee::round((float) $variant->effectivePrice() * $qty);
         }
 
         return 0.0;

@@ -27,4 +27,11 @@ class StatusMapperTest extends TestCase
     {
         $this->assertSame(ShipmentStatus::DELIVERED, StatusMapper::bluedart('SHIPMENT DELIVERED'));
     }
+
+    public function test_shadowfax_maps_picked_and_delivered(): void
+    {
+        $this->assertSame(ShipmentStatus::PICKED_UP, StatusMapper::shadowfax('Picked Up'));
+        $this->assertSame(ShipmentStatus::DELIVERED, StatusMapper::shadowfax('Delivered'));
+        $this->assertSame(ShipmentStatus::IN_TRANSIT, StatusMapper::shadowfax('In Transit'));
+    }
 }

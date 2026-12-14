@@ -20,6 +20,11 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->runInBackground();
 
+        $schedule->command('courier:sync-tracking')
+            ->everyTwoHours()
+            ->withoutOverlapping()
+            ->runInBackground();
+
         $schedule->command('app:send-abandoned-cart-reminders')
             ->everyFiveMinutes()
             ->withoutOverlapping()

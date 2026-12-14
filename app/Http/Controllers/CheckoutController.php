@@ -405,11 +405,14 @@ class CheckoutController extends Controller
         }
 
         $combined = app(\App\Services\CartSpendOfferService::class)->combineWithCoupon($subtotal, $discount, $resolvedCoupon);
-        $discount = $combined['total'];
+        $discount = \App\Support\Rupee::round($combined['total']);
+        $subtotalExclusive = \App\Support\Rupee::round($subtotalExclusive);
+        $taxAmount = \App\Support\Rupee::round($taxAmount);
+        $shippingFinal = \App\Support\Rupee::round($shippingFinal);
 
         $grand = $pricing->grandTotal($subtotalExclusive, $shippingFinal, $taxAmount, $discount);
         $walletUse = 0.0;
-        $payable = round($grand - $walletUse, 2);
+        $payable = \App\Support\Rupee::round($grand - $walletUse);
 
         if (! $addressId) {
             $addr = Address::create([
@@ -446,16 +449,16 @@ class CheckoutController extends Controller
                 'status' => $payable <= 0 ? 'confirmed' : 'pending',
                 'payment_method' => $request->payment_method,
                 'payment_status' => $payable <= 0 ? 'paid' : 'unpaid',
-                'subtotal' => $subtotalExclusive,
-                'shipping' => $shippingFinal,
-                'shipping_original' => $deliveryBreakdown['original_shipping'],
-                'shipping_discount_percent' => $deliveryBreakdown['discount_percent'],
-                'shipping_discount_amount' => $deliveryBreakdown['discount_amount'],
-                'discount' => $discount,
-                'tax_amount' => $taxAmount,
-                'total' => $grand,
+                'subtotal' => \App\Support\Rupee::round($subtotalExclusive),
+                'shipping' => \App\Support\Rupee::round($shippingFinal),
+                'shipping_original' => \App\Support\Rupee::round($deliveryBreakdown['original_shipping']),
+                'shipping_discount_percent' => \App\Support\Rupee::round($deliveryBreakdown['discount_percent']),
+                'shipping_discount_amount' => \App\Support\Rupee::round($deliveryBreakdown['discount_amount']),
+                'discount' => \App\Support\Rupee::round($discount),
+                'tax_amount' => \App\Support\Rupee::round($taxAmount),
+                'total' => \App\Support\Rupee::round($grand),
                 'admin_commission' => 0,
-                'wallet_used' => $walletUse,
+                'wallet_used' => \App\Support\Rupee::round($walletUse),
                 'coupon_code' => $couponCode,
                 'customer_name' => $customerName,
                 'customer_phone' => $customerPhone,
@@ -482,10 +485,10 @@ class CheckoutController extends Controller
                 $variant->loadMissing('product.vendor');
                 $product = $variant->product;
                 $vendor = $product->vendor;
-                $unit = $variant->effectivePrice();
-                $lineTotal = round($unit * $line->qty, 2);
+                $unit = \App\Support\Rupee::round($line->cartUnitPrice());
+                $lineTotal = \App\Support\Rupee::round($unit * $line->qty);
                 $pct = $vendor->commission_percent ?? $defaultCommission;
-                $comm = round($lineTotal * ($pct / 100), 2);
+                $comm = \App\Support\Rupee::round($lineTotal * ($pct / 100));
                 $adminCommission += $comm;
 
                 $itemWeightKg = $shipping->itemWeightKg($line);
@@ -509,7 +512,7 @@ class CheckoutController extends Controller
                 $product->increment('sales_count', $line->qty);
             }
 
-            $order->update(['admin_commission' => $adminCommission]);
+            $order->update(['admin_commission' => \App\Support\Rupee::round($adminCommission)]);
             CartItem::whereIn('id', $items->pluck('id'))->delete();
 
             if ($resolvedCoupon && $couponCode) {

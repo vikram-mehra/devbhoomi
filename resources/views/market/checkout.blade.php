@@ -306,13 +306,13 @@
                             @php
                                 $v = $item->variant;
                                 $p = $v->product;
-                                $unit = $v->effectivePrice();
+                                $unit = $item->cartUnitPrice();
                                 $line = $unit * $item->qty;
                                 $cartImg = $v->variantImageUrl() ?? \App\Models\Product::publicImageUrl($p->images->first()?->path) ?? $p->namedPlaceholderUrl();
                                 $stock = max(0, (int) ($v->stock_qty ?? 10));
                                 $maxAllowed = min(10, $stock);
                                 $isMaxed = $item->qty >= $maxAllowed;
-                                $compareUnit = ($p->flashSale && (float) $v->unitPrice() > $unit)
+                                $compareUnit = ((float) $v->unitPrice() > $unit)
                                     ? (float) $v->unitPrice()
                                     : null;
                                 $offerPct = (float) (($spendOffer['discount_percent'] ?? 0));
@@ -1239,7 +1239,7 @@ document.addEventListener('DOMContentLoaded', function () {
             {
                 item_id: {!! json_encode($item->variant->sku ?: $item->variant->id, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!},
                 item_name: {!! json_encode($item->variant->product->name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!},
-                price: {{ (float) $item->variant->effectivePrice() }},
+                price: {{ (float) $item->cartUnitPrice() }},
                 quantity: {{ (int) $item->qty }},
                 item_variant: {!! json_encode($item->variant->label(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}
             },

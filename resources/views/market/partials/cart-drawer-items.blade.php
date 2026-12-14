@@ -4,7 +4,7 @@
         $p = $v->product;
         $im = $p->images->first();
         $cartThumb = \App\Models\Product::publicImageUrl($im?->path) ?? $p->namedPlaceholderUrl();
-        $unit = $v->effectivePrice();
+        $unit = $citem->cartUnitPrice();
         $stock = max(0, (int) ($v->stock_qty ?? 10));
         $maxAllowed = min(10, $stock);
         $isMaxed = $citem->qty >= $maxAllowed;
@@ -45,7 +45,7 @@
                 </div>
                 <div class="text-end">
                     @php
-                        $drawerCompareUnit = ($p->flashSale && $citem->variant && (float) $citem->variant->unitPrice() > $unit)
+                        $drawerCompareUnit = ($citem->variant && (float) $citem->variant->unitPrice() > $unit)
                             ? (float) $citem->variant->unitPrice()
                             : null;
                     @endphp

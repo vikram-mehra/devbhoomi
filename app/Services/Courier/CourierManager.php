@@ -234,6 +234,9 @@ class CourierManager
 
             $shipment->forceFill([
                 'status' => $status ?: $shipment->status,
+                'picked_up_at' => $status === ShipmentStatus::PICKED_UP
+                    ? ($shipment->picked_up_at ?: now())
+                    : $shipment->picked_up_at,
                 'delivered_at' => $status === ShipmentStatus::DELIVERED
                     ? ($shipment->delivered_at ?: now())
                     : $shipment->delivered_at,
@@ -258,6 +261,17 @@ class CourierManager
                     'status' => 'delivered',
                     'delivered_at' => now(),
                     'delivery_date' => now()->toDateString(),
+                ]);
+            } elseif ($order && in_array($status, [
+                ShipmentStatus::PICKED_UP,
+                ShipmentStatus::IN_TRANSIT,
+                ShipmentStatus::OUT_FOR_DELIVERY,
+            ], true) && ! in_array($order->status, ['delivered', 'cancelled', 'returned'], true)) {
+                $order->update([
+                    'status' => $order->status === 'shipped' ? $order->status : 'shipped',
+                    'shipped_at' => $order->shipped_at ?: now(),
+                    'tracking_id' => $order->tracking_id ?: $shipment->trackingNumber(),
+                    'courier_name' => $order->courier_name ?: $shipment->partnerLabel(),
                 ]);
             }
         });

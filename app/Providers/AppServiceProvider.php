@@ -91,8 +91,9 @@ class AppServiceProvider extends ServiceProvider
             $items = $cart->query()->orderByDesc('updated_at')->get();
             $subtotal = 0;
             foreach ($items as $item) {
-                $subtotal += $item->variant->effectivePrice() * $item->qty;
+                $subtotal += $item->cartUnitPrice() * $item->qty;
             }
+            $subtotal = \App\Support\Rupee::round($subtotal);
 
             $shippingService = app(\App\Services\ShippingService::class);
             $pincode = auth()->check()

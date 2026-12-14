@@ -10,6 +10,7 @@ Admin Orders
         → CourierManager
             → CourierResolver
                 → DelhiveryAdapter → DelhiveryClient
+                → ShadowfaxAdapter → ShadowfaxClient
                 → BlueDartAdapter  → BlueDartClient
 ```
 
@@ -26,6 +27,11 @@ Adding a partner (Shiprocket, Ekart, Xpressbees, DTDC, Amazon Shipping, Shadowfa
 COURIER_DELHIVERY_ENABLED=true
 DELHIVERY_API_TOKEN=
 DELHIVERY_API_URL=https://staging-express.delhivery.com
+
+COURIER_SHADOWFAX_ENABLED=false
+SHADOWFAX_API_URL=https://dale.shadowfax.in
+SHADOWFAX_API_TOKEN=
+SHADOWFAX_WAREHOUSE_ID=
 
 COURIER_BLUEDART_ENABLED=false
 BLUEDART_API_URL=https://apigateway.bluedart.com
@@ -78,6 +84,21 @@ Retries: 3 attempts, backoff 10/30/60 seconds. 401/400-style validation errors a
 ## Statuses
 
 Normalized in `App\Enums\ShipmentStatus`. Courier strings are mapped in `StatusMapper` (Delhivery `Dispatched` → `in_transit`, Blue Dart `SHIPMENT IN TRANSIT` → `in_transit`).
+
+## Automatic tracking without a webhook token
+
+`SHADOWFAX_WEBHOOK_TOKEN` is optional. Tracking still updates if:
+
+1. **Webhook with empty token** — Shadowfax POSTs to `POST /webhooks/couriers/shadowfax`. No secret is required if the env key is blank.
+2. **API poll (recommended if they do not send webhooks)** — scheduler runs `courier:sync-tracking` every 2 hours. It asks Shadowfax (and other enabled partners except Delhivery) for AWB status using `SHADOWFAX_API_TOKEN` and writes to the existing `shipments` table.
+
+Delhivery keeps using `delhivery:sync-tracking`.
+
+Server cron must call `php artisan schedule:run`. Manual poll:
+
+```
+php artisan courier:sync-tracking --courier=shadowfax --force
+```
 
 ## Webhooks
 

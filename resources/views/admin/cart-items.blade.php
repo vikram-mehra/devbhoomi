@@ -157,7 +157,7 @@
                                 $u = $item->user;
                                 $variant = $item->variant;
                                 $product = $variant?->product;
-                                $price = $variant ? (float) $variant->effectivePrice() : 0.0;
+                                $price = (float) $item->cartUnitPrice();
                                 $lineTotal = $price * (int) $item->qty;
                                 $initial = $u ? strtoupper(mb_substr(trim($u->name ?: $u->email), 0, 1)) : '?';
                                 $img = $variant?->variantImageUrl() ?: ($product ? ($product->cardImageUrls()[0] ?? null) : null);

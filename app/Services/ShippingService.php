@@ -152,7 +152,7 @@ class ShippingService
                 'weight_kg' => $weightKg,
                 'weight_grams' => $weightGrams,
                 'original_shipping' => 0.0,
-                'discount_percent' => $percent,
+                'discount_percent' => \App\Support\Rupee::round($percent),
                 'discount_amount' => 0.0,
                 'final_shipping' => 0.0,
             ];
@@ -160,16 +160,17 @@ class ShippingService
 
         $rawDiscount = $original * ($percent / 100);
         $rawFinal = max(0.0, $original - $rawDiscount);
-        $finalShipping = max(0.0, (float) round($rawFinal));
-        $discountAmount = max(0.0, round($original - $finalShipping, 2));
+        $finalShipping = \App\Support\Rupee::round($rawFinal);
+        $originalRounded = \App\Support\Rupee::round($original);
+        $discountAmount = max(0, $originalRounded - $finalShipping);
 
         return [
             'weight_kg' => $weightKg,
             'weight_grams' => $weightGrams,
-            'original_shipping' => $original,
-            'discount_percent' => $percent,
-            'discount_amount' => $discountAmount,
-            'final_shipping' => $finalShipping,
+            'original_shipping' => (float) $originalRounded,
+            'discount_percent' => \App\Support\Rupee::round($percent),
+            'discount_amount' => (float) $discountAmount,
+            'final_shipping' => (float) $finalShipping,
         ];
     }
 
@@ -198,7 +199,7 @@ class ShippingService
             $baseGrams
         );
 
-        return (float) round($raw);
+        return (float) \App\Support\Rupee::round($raw);
     }
 
     /**
@@ -296,14 +297,14 @@ class ShippingService
     public function totalsForSubtotal(float $subtotal, ?string $pincode = null, ?Collection $items = null): array
     {
         $items = $items ?? collect();
-        $subtotal = round($subtotal, 2);
+        $subtotal = \App\Support\Rupee::round($subtotal);
         $breakdown = $this->deliveryCalculationForCart($items, $subtotal, $pincode);
         $finalShipping = $breakdown['final_shipping'];
 
         return [
             'subtotal' => $subtotal,
             'shipping_charge' => $finalShipping,
-            'total' => round($subtotal + $finalShipping, 2),
+            'total' => \App\Support\Rupee::round($subtotal + $finalShipping),
             'shipping_original' => $breakdown['original_shipping'],
             'shipping_discount_percent' => $breakdown['discount_percent'],
             'shipping_discount_amount' => $breakdown['discount_amount'],

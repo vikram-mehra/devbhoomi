@@ -95,18 +95,24 @@ class CartService
                     'qty' => [__('Not enough stock. You can add up to :n for this option.', ['n' => $variant->stock_qty])],
                 ]);
             }
-            $row->update(['qty' => $nextQty]);
+            $payload = ['qty' => $nextQty];
+            if ($row->unit_price === null || $row->unit_price === '') {
+                $payload['unit_price'] = \App\Support\Rupee::round($variant->unitPrice());
+            }
+            $row->update($payload);
         } else {
             if ($qty > self::MAX_QTY_PER_PRODUCT) {
                 throw ValidationException::withMessages([
                     'qty' => [__('You can add a maximum of :max units of this product.', ['max' => self::MAX_QTY_PER_PRODUCT])],
                 ]);
             }
+            $variant->loadMissing('product.flashSale');
             CartItem::create([
                 'user_id' => $userId,
                 'session_id' => $sessionId,
                 'product_variant_id' => $variantId,
                 'qty' => $qty,
+                'unit_price' => \App\Support\Rupee::round($variant->effectivePrice()),
             ]);
         }
 
@@ -158,7 +164,11 @@ class CartService
 
             if ($existing) {
                 $mergedQty = min(self::MAX_QTY_PER_PRODUCT, $existing->qty + $guest->qty);
-                $existing->update(['qty' => $mergedQty]);
+                $merge = ['qty' => $mergedQty];
+                if (($existing->unit_price === null || $existing->unit_price === '') && $guest->unit_price !== null) {
+                    $merge['unit_price'] = $guest->unit_price;
+                }
+                $existing->update($merge);
                 $guest->delete();
             } else {
                 $initialQty = min(self::MAX_QTY_PER_PRODUCT, (int) $guest->qty);

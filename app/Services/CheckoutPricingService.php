@@ -15,7 +15,7 @@ class CheckoutPricingService
         foreach ($items as $item) {
             $item->variant->loadMissing('product');
             $gstPercent = (float) ($item->variant->product->gst ?? 0);
-            $line = $item->variant->effectivePrice() * $item->qty;
+            $line = $item->cartUnitPrice() * $item->qty;
             if ($gstPercent > 0) {
                 $tax = $line * ($gstPercent / (100 + $gstPercent));
                 $subtotal += ($line - $tax);
@@ -24,7 +24,7 @@ class CheckoutPricingService
             }
         }
 
-        return round($subtotal, 2);
+        return \App\Support\Rupee::round($subtotal);
     }
 
     /**
@@ -32,7 +32,7 @@ class CheckoutPricingService
      */
     public function inclusiveSubtotal(Collection $items): float
     {
-        return round($items->sum(fn ($item) => $item->variant->effectivePrice() * $item->qty), 2);
+        return \App\Support\Rupee::round($items->sum(fn ($item) => $item->cartUnitPrice() * $item->qty));
     }
 
     /**
@@ -49,15 +49,15 @@ class CheckoutPricingService
             if ($gstPercent <= 0) {
                 continue;
             }
-            $line = $item->variant->effectivePrice() * $item->qty;
+            $line = $item->cartUnitPrice() * $item->qty;
             $tax += $line * ($gstPercent / (100 + $gstPercent));
         }
 
-        return round($tax, 2);
+        return \App\Support\Rupee::round($tax);
     }
 
     public function grandTotal(float $subtotal, float $shipping, float $tax, float $discount): float
     {
-        return round(max(0, $subtotal + $shipping - $discount + $tax), 2);
+        return \App\Support\Rupee::round(max(0, $subtotal + $shipping - $discount + $tax));
     }
 }

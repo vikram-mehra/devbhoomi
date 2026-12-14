@@ -40,7 +40,7 @@
             </table>
         </div>
         <div class="card-footer bg-white small text-muted">
-            Toggle partners with <code>COURIER_DELHIVERY_ENABLED</code> and <code>COURIER_BLUEDART_ENABLED</code>.
+            Toggle partners with <code>COURIER_DELHIVERY_ENABLED</code>, <code>COURIER_SHADOWFAX_ENABLED</code>, and <code>COURIER_BLUEDART_ENABLED</code>.
             Set API credentials in <code>.env</code> only. See <code>docs/courier-integration.md</code>.
         </div>
     </div>

@@ -184,11 +184,34 @@ class Order extends Model
     public function publicCourierTrackUrl(): ?string
     {
         $awb = $this->awb();
-        if (! $awb || ! $this->usesDelhiveryCourier()) {
+        if (! $awb) {
             return null;
         }
 
-        return 'https://www.delhivery.com/track/package/'.rawurlencode($awb);
+        $latest = $this->relationLoaded('latestShipment')
+            ? $this->latestShipment
+            : $this->latestShipment()->first();
+        $partner = strtolower((string) ($latest?->courier_partner ?? ''));
+        if ($partner === '') {
+            $name = strtolower(trim((string) $this->courier_name));
+            foreach (array_keys(config('couriers.partners', [])) as $key) {
+                if (str_contains($name, (string) $key)) {
+                    $partner = (string) $key;
+                    break;
+                }
+            }
+        }
+
+        $template = $partner !== '' ? config('couriers.partners.'.$partner.'.track_url') : null;
+        if (is_string($template) && $template !== '') {
+            return str_replace('{awb}', rawurlencode($awb), $template);
+        }
+
+        if ($this->usesDelhiveryCourier()) {
+            return 'https://www.delhivery.com/track/package/'.rawurlencode($awb);
+        }
+
+        return null;
     }
 
     public function needsDelhiveryPoll(): bool

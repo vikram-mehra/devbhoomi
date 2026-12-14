@@ -100,7 +100,7 @@ class CartItemAdminController extends Controller
                 if (! $variant) {
                     return 0;
                 }
-                $price = $variant->effectivePrice();
+                $price = $item->cartUnitPrice();
 
                 return $price * (int) $item->qty;
             }),
@@ -195,7 +195,7 @@ class CartItemAdminController extends Controller
                     $user = $item->user;
                     $variant = $item->variant;
                     $product = $variant?->product;
-                    $price = $variant ? (float) $variant->effectivePrice() : 0.0;
+                    $price = (float) $item->cartUnitPrice();
                     $total = $price * (int) $item->qty;
 
                     fputcsv($handle, [

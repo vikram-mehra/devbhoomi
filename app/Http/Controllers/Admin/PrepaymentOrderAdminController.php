@@ -127,14 +127,14 @@ class PrepaymentOrderAdminController extends Controller
                         continue;
                     }
                     $qty = (int) $itemsInput[$item->id]['qty'];
-                    $unitPrice = round((float) $itemsInput[$item->id]['unit_price'], 2);
+                    $unitPrice = \App\Support\Rupee::round($itemsInput[$item->id]['unit_price']);
 
                     if ($qty <= 0 && $order->items->count() > 1) {
                         $item->delete();
                         continue;
                     }
                     $qty = max(1, $qty);
-                    $lineTotal = round($qty * $unitPrice, 2);
+                    $lineTotal = \App\Support\Rupee::round($qty * $unitPrice);
                     $item->update([
                         'qty' => $qty,
                         'unit_price' => $unitPrice,
@@ -150,9 +150,10 @@ class PrepaymentOrderAdminController extends Controller
                 $subtotal = (float) $order->subtotal;
             }
 
-            $shipping = round((float) $data['shipping'], 2);
-            $discount = round((float) $data['discount'], 2);
-            $total = max(0, round($subtotal + $shipping - $discount, 2));
+            $shipping = \App\Support\Rupee::round($data['shipping']);
+            $discount = \App\Support\Rupee::round($data['discount']);
+            $subtotal = \App\Support\Rupee::round($subtotal);
+            $total = max(0, \App\Support\Rupee::round($subtotal + $shipping - $discount));
 
             $newStatus = $data['status'];
             $newPaymentStatus = $data['payment_status'];

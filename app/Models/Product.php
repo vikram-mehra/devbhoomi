@@ -262,11 +262,14 @@ class Product extends Model
     }
 
     /**
-     * Determine the default selected variant for product cards and PDP.
-     * Orders variants from highest size/weight to lowest:
-     * - Selects the highest variant that is buyable (in stock).
-     * - If highest is out of stock (e.g. 5kg, 2kg, or 1kg), selects the next highest buyable (e.g. 500gm).
-     * - If all variants are out of stock, selects the highest variant overall.
+     * Determine the default selected variant for product cards, quick view and PDP.
+     * Orders variants from smallest size/weight to largest:
+     * - Selects the smallest variant that is buyable (in stock), e.g. 500gm before 1kg.
+     * - If the smallest is out of stock, selects the next smallest buyable (e.g. 1kg).
+     * - If all variants are out of stock, selects the smallest variant overall.
+     * Variants with no readable size go last.
+     * Keep in sync with the JS in market/product.blade.php (applyColorFilter)
+     * and market/partials/scripts-quick-view.blade.php.
      */
     public function defaultVariant(?iterable $variants = null): ?ProductVariant
     {
@@ -283,28 +286,34 @@ class Product extends Model
             $activeVars = $vars->values();
         }
 
-        // Sort from highest size/weight to lowest (e.g. 5kg > 2kg > 1kg > 500gm)
-        $sortedDesc = $activeVars->sort(function ($a, $b) {
+        // Sort from smallest size/weight to largest (e.g. 500gm < 1kg < 2kg < 5kg)
+        $sortedAsc = $activeVars->sort(function ($a, $b) {
             $wa = self::parseSizeWeight($a->size);
             $wb = self::parseSizeWeight($b->size);
             if ($wa !== $wb) {
-                return $wb <=> $wa; // Highest weight first
+                if ($wa <= 0) {
+                    return 1; // unknown size last
+                }
+                if ($wb <= 0) {
+                    return -1;
+                }
+                return $wa <=> $wb; // Smallest weight first
             }
             $pa = (float) $a->effectivePrice();
             $pb = (float) $b->effectivePrice();
             if ($pa !== $pb) {
-                return $pb <=> $pa; // Highest price first
+                return $pa <=> $pb; // Lowest price first
             }
             return $a->id <=> $b->id;
         })->values();
 
-        // 1. Highest variant that is in stock (buyable)
-        $highestBuyable = $sortedDesc->first(fn ($v) => $v->isBuyable());
-        if ($highestBuyable) {
-            return $highestBuyable;
+        // 1. Smallest variant that is in stock (buyable)
+        $smallestBuyable = $sortedAsc->first(fn ($v) => $v->isBuyable());
+        if ($smallestBuyable) {
+            return $smallestBuyable;
         }
 
-        // 2. If all out of stock, default to highest variant overall
-        return $sortedDesc->first();
+        // 2. If all out of stock, default to the smallest variant overall
+        return $sortedAsc->first();
     }
 }

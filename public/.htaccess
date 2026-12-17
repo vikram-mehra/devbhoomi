@@ -10,12 +10,32 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Production host: apex HTTPS (does not affect localhost)
+    # Production canonical URLs (does not affect localhost).
+    # On the live host the root .htaccess rewrites every request into public/,
+    # so %{REQUEST_URI} can already contain /public/ here. These rules read the
+    # browser's original request line (%{THE_REQUEST}) instead, which rewrites
+    # never change, so the redirect keeps the path the visitor actually asked for.
+
+    # 1. Duplicate copies: /public/*, /index.php and /public/index.php -> clean URL
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteCond %{HTTP_HOST} ^(www\.)?devbhoominaturals\.com$ [NC]
+    RewriteCond %{THE_REQUEST} ^\S+\s+/+(?:public/+)?index\.php(?:/+([^\s?]*))?(\?\S*)?\s [NC]
+    RewriteRule ^ https://devbhoominaturals.com/%1%2 [R=301,L,NE]
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteCond %{HTTP_HOST} ^(www\.)?devbhoominaturals\.com$ [NC]
+    RewriteCond %{THE_REQUEST} ^\S+\s+/+public(?:/+([^\s?]*))?(\?\S*)?\s [NC]
+    RewriteRule ^ https://devbhoominaturals.com/%1%2 [R=301,L,NE]
+
+    # 2. www -> apex, keeping the original path and query
     RewriteCond %{HTTP_HOST} ^www\.devbhoominaturals\.com$ [NC]
-    RewriteRule ^ https://devbhoominaturals.com%{REQUEST_URI} [L,R=301]
+    RewriteCond %{THE_REQUEST} ^\S+\s+(/\S*)\s
+    RewriteRule ^ https://devbhoominaturals.com%1 [R=301,L,NE]
+
+    # 3. http -> https on the apex, keeping the original path and query
     RewriteCond %{HTTP_HOST} ^devbhoominaturals\.com$ [NC]
     RewriteCond %{HTTPS} off
-    RewriteRule ^ https://devbhoominaturals.com%{REQUEST_URI} [L,R=301]
+    RewriteCond %{THE_REQUEST} ^\S+\s+(/\S*)\s
+    RewriteRule ^ https://devbhoominaturals.com%1 [R=301,L,NE]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
@@ -58,6 +78,16 @@
     ExpiresByType image/x-icon "access plus 1 year"
     ExpiresByType font/woff2 "access plus 1 year"
     ExpiresDefault "access plus 1 hour"
+</IfModule>
+
+# —— Security headers (QA PSEC-007, 008, 009, 011, 012) ——
+<IfModule mod_headers.c>
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
 </IfModule>
 
 <IfModule mod_headers.c>

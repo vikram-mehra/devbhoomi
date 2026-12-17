@@ -5,12 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\BlogPost;
 use App\Models\MenuItem;
 use App\Models\Product;
-use App\Models\Vendor;
-use App\Services\SeoService;
 
 class HtmlSitemapController extends Controller
 {
-    public function index(SeoService $seo)
+    public function index()
     {
         $categories = MenuItem::query()
             ->where('is_active', true)
@@ -28,11 +26,6 @@ class HtmlSitemapController extends Controller
             ->orderByDesc('published_at')
             ->get(['title', 'slug']);
 
-        $vendors = Vendor::query()
-            ->where('status', 'approved')
-            ->orderBy('shop_name')
-            ->get(['shop_name', 'slug']);
-
         $staticLinks = [
             ['label' => __('Home'), 'url' => route('market.home')],
             ['label' => __('Shop all'), 'url' => route('shop.search')],
@@ -44,13 +37,15 @@ class HtmlSitemapController extends Controller
             ['label' => __('Privacy policy'), 'url' => route('legal.privacy')],
         ];
 
+        // Don't pass a variable named $seo: partials/seo-head.blade.php expects
+        // $seo to be a SeoMeta object and builds one from @section('title') etc.
+        // when it isn't set. Passing the SeoService here caused the /sitemap 500
+        // ("Undefined property: SeoService::$title").
         return view('market.html-sitemap', compact(
             'categories',
             'products',
             'posts',
-            'vendors',
-            'staticLinks',
-            'seo'
+            'staticLinks'
         ));
     }
 }

@@ -328,8 +328,13 @@
                     var sortedQv = variants.slice().sort(function(a, b) {
                         var wa = qvParseSizeWeight(a.size);
                         var wb = qvParseSizeWeight(b.size);
-                        if (wa !== wb) return wb - wa;
-                        return (parseFloat(b.effectivePrice) || 0) - (parseFloat(a.effectivePrice) || 0);
+                        // Smallest pack first (unknown size last), then cheapest — same as Product::defaultVariant()
+                        if (wa !== wb) {
+                            if (wa <= 0) return 1;
+                            if (wb <= 0) return -1;
+                            return wa - wb;
+                        }
+                        return (parseFloat(a.effectivePrice) || 0) - (parseFloat(b.effectivePrice) || 0);
                     });
                     defaultSelected = sortedQv.find(qvIsBuyable) || sortedQv[0];
                 }

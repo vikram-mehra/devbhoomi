@@ -1,7 +1,7 @@
 @extends('layouts.market')
 
-@section('title', ($menuItem->meta_title ?: $menuItem->title.' — Organic '.$menuItem->title))
-@section('meta_description', $menuItem->meta_description ?: 'Buy '.$menuItem->title.' online — pure Himalayan organic products from Devbhoomi Naturals, Uttarakhand. Fast delivery across India.')
+@section('title', $menuItem->seoTitle())
+@section('meta_description', $menuItem->meta_description ?: 'Buy '.$menuItem->displayName().' online from Devbhoomi Naturals — Himalayan staples sourced from hill farmers in Uttarakhand. Delivery across India.')
 @if(filled($menuItem->meta_keywords))
 @section('meta_keywords', $menuItem->meta_keywords)
 @endif
@@ -17,7 +17,7 @@
 @push('schema')
 @php
     $itemListSchema = app(\App\Services\SeoService::class)->itemListSchema(
-        $menuItem->title,
+        $menuItem->displayName(),
         $products->map(fn ($p) => route('product.show', $p->slug))->all()
     );
 @endphp
@@ -25,8 +25,8 @@
 {!! json_encode([
     '@context' => 'https://schema.org',
     '@type' => 'CollectionPage',
-    'name' => $menuItem->title,
-    'description' => Str::limit(strip_tags($menuItem->meta_description ?: 'Shop '.$menuItem->title), 160),
+    'name' => $menuItem->displayName(),
+    'description' => Str::limit(strip_tags($menuItem->meta_description ?: 'Shop '.$menuItem->displayName()), 160),
     'url' => $menuItem->resolvedUrl(),
 ], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}
 </script>
@@ -39,8 +39,8 @@
 
 @push('breadcrumb')
     @include('market.partials.breadcrumbs', [
-        'title' => $menuItem->title,
-        'items' => [['label' => $menuItem->title]],
+        'title' => $menuItem->displayName(),
+        'items' => [['label' => $menuItem->displayName()]],
     ])
 @endpush
 

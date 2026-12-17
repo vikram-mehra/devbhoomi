@@ -87,7 +87,7 @@
             <span class="mk-myntra-action__label">{{ __('Wishlist') }}</span>
         </a>
 
-        <button type="button" class="mk-myntra-action mk-myntra-action--bag border-0 bg-transparent p-0 text-dark" data-bs-toggle="offcanvas" data-bs-target="#cartDrawer" aria-controls="cartDrawer" title="{{ __('Cart') }}">
+        <button aria-label="{{ __('Cart') }}" type="button" class="mk-myntra-action mk-myntra-action--bag border-0 bg-transparent p-0 text-dark" data-bs-toggle="offcanvas" data-bs-target="#cartDrawer" aria-controls="cartDrawer" title="{{ __('Cart') }}">
             <span class="mk-myntra-action__iconwrap">
                 <i class="bi bi-bag mk-myntra-action__icon" aria-hidden="true"></i>
                 <span class="mk-myntra-bag-badge" @if(($layoutCartCount ?? 0) === 0) style="display:none;" @endif>{{ $layoutCartCount > 99 ? '99+' : $layoutCartCount }}</span>
@@ -101,7 +101,7 @@
     <div class="mk-search-screen__backdrop" data-mk-close-search></div>
     <div class="mk-search-screen__panel" role="dialog" aria-modal="true" aria-labelledby="mkSearchScreenTitle">
         <div class="mk-search-screen__top">
-            <h2 id="mkSearchScreenTitle" class="mk-search-screen__title font-anc-serif">{{ __('Search') }}</h2>
+            <p id="mkSearchScreenTitle" class="h2 mk-search-screen__title font-anc-serif">{{ __('Search') }}</p>
             <button type="button" class="mk-search-screen__close" data-mk-close-search aria-label="{{ __('Close') }}">
                 <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>

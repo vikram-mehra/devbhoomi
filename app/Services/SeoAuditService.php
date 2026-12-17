@@ -111,7 +111,7 @@ class SeoAuditService
                 $q->whereNull('meta_title')->orWhere('meta_title', '');
             })
             ->each(function (MenuItem $item) use (&$fixed) {
-                $item->update(['meta_title' => $this->seo->normalizeTitle($item->title.' — Organic '.$item->title)]);
+                $item->update(['meta_title' => $this->seo->normalizeTitle($item->seoTitle())]);
                 $fixed[] = 'Menu "'.$item->title.'": meta title generated';
             });
 

@@ -62,6 +62,8 @@
     $hasSocials = ($socialFacebook !== '' || $socialInstagram !== '' || $socialYoutube !== '' || $socialTwitter !== '' || $socialLinkedin !== '');
 @endphp
 <footer class="dn-ft" aria-label="{{ __('Site footer') }}">
+    {{-- Keeps heading levels in order: page H1 → this H2 → column H3s (QA SEO-006) --}}
+    <h2 class="visually-hidden">{{ __('Site footer') }}</h2>
     <div class="dn-ft__top">
         <div class="dn-ft__inner">
             <div class="dn-ft__brand">
@@ -279,7 +281,8 @@
 
     <div class="dn-ft__legal">
         <div class="dn-ft__legal-inner">
-            <p class="dn-ft__copy">&copy; {{ date('Y') }} Devbhoomi Naturals. {{ __('All Rights Reserved.') }}</p>
+            <p class="dn-ft__copy">&copy; {{ date('Y') }} Devbhoomi Naturals. {{ __('All Rights Reserved.') }}
+                · <a href="#" class="dn-ft__cookie-link" data-cookie-settings>{{ __('Cookie settings') }}</a></p>
             <p class="dn-ft__from">
                 <span class="dn-ft__rule" aria-hidden="true"></span>
                 <img src="{{ asset('images/footer-peaks.png') }}?v=2" alt="" width="58" height="37"

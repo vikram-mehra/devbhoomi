@@ -73,8 +73,21 @@ class SeoService
         $title = preg_replace('/\s+/u', ' ', trim(strip_tags($title)));
         $title = preg_replace('/\s*[\|—–-]\s*Devbhoomi(?:\s+Naturals|\s+Blog|\s+Seller)?\s*$/iu', '', (string) $title);
         $title = trim((string) $title);
+        if ($title === '') {
+            return (string) $this->global('default_title');
+        }
 
-        return $title !== '' ? $title : (string) $this->global('default_title');
+        // Keep titles within config('seo.title_max') so Google doesn't cut them off
+        // (QA SEO-001). Cut at a word boundary and drop a dangling separator.
+        $max = (int) config('seo.title_max', 60);
+        if ($max > 0 && mb_strlen($title) > $max) {
+            $cut = mb_substr($title, 0, $max + 1);
+            $space = mb_strrpos($cut, ' ');
+            $cut = $space !== false && $space > $max / 2 ? mb_substr($cut, 0, $space) : mb_substr($title, 0, $max);
+            $title = rtrim($cut, " \t|—–-:,&");
+        }
+
+        return $title;
     }
 
     public function normalizeDescription(string $description): string
@@ -83,7 +96,13 @@ class SeoService
         $description = preg_replace('/\s+/u', ' ', trim(strip_tags($description)));
         $max = (int) config('seo.description_max', 160);
 
-        return Str::limit($description, $max, '…');
+        // Str::limit() adds the ellipsis after $max characters, so a 160 limit
+        // produced 161 characters (QA SEO-003). Leave room for the ellipsis.
+        if (mb_strlen($description) <= $max) {
+            return $description;
+        }
+
+        return rtrim(mb_substr($description, 0, $max - 1)).'…';
     }
 
     public function shouldNoIndex(): bool

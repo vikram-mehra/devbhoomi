@@ -140,6 +140,10 @@
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14.25l6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0c1.1.128 1.907 1.077 1.907 2.185z"/></svg>
                     {{ __('Coupons') }}
                 </a>
+                <a href="{{ route('admin.newsletter-subscribers.export') }}" class="admin-sidebar__link">
+                    <i class="bi bi-envelope-paper me-2" aria-hidden="true" style="font-size: 1.15rem;"></i>
+                    {{ __('Newsletter signups (CSV)') }}
+                </a>
                 @endif
                 @if($adminUser->canAccessAdminModule('flash_sales'))
                 <a href="{{ route('admin.flash-sales.index') }}" class="admin-sidebar__link {{ request()->routeIs('admin.flash-sales.*') ? 'is-active' : '' }}">

@@ -96,9 +96,9 @@
                         ✨ {{ __('Festival Wishes') }} ✨
                     </span>
                 </div>
-                <h2 class="h4 fw-bold mb-2 pro-holiday-popup__title" id="holidayModalLabel">
+                <p class="h4 fw-bold mb-2 pro-holiday-popup__title" id="holidayModalLabel">
                     {{ config('holiday.title', __('Happy Diwali from Devbhoomi Naturals! 🪔')) }}
-                </h2>
+                </p>
                 <p class="text-muted small mb-4 lh-base pro-holiday-popup__desc">
                     {{ config('holiday.message') }}
                 </p>

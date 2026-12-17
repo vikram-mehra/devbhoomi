@@ -373,6 +373,7 @@ class AdminMenuAccess
             'admin.showcase.' => ['showcase'],
             'admin.banners.' => ['showcase'],
             'admin.coupons.' => ['coupons'],
+            'admin.newsletter-subscribers.' => ['coupons'],
             'admin.flash-sales.' => ['flash_sales'],
             'admin.reviews.' => ['reviews'],
             'admin.blog-posts.' => ['blog_posts'],

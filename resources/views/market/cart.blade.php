@@ -191,7 +191,7 @@ input.js-cart-qty-input {
                                     <!-- Desktop Delete Button -->
                                     <form action="{{ route('cart.destroy', $item) }}" method="post" class="js-cart-remove-form d-none d-md-block" data-remove-url="{{ route('cart.destroy', $item) }}">
                                         @csrf @method('DELETE')
-                                        <button class="btn btn-link text-decoration-none text-muted p-1 hover-text-danger" type="submit" title="{{ __('Remove item') }}">
+                                        <button aria-label="{{ __('Remove item') }}" class="btn btn-link text-decoration-none text-muted p-1 hover-text-danger" type="submit" title="{{ __('Remove item') }}">
                                             <i class="bi bi-trash3 fs-5"></i>
                                         </button>
                                     </form>

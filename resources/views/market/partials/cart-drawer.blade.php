@@ -2,11 +2,11 @@
 <div class="offcanvas offcanvas-end pro-cart-drawer" tabindex="-1" id="cartDrawer"
     aria-labelledby="cartDrawerLabel">
     <div class="offcanvas-header border-bottom">
-        <h2 class="h5 offcanvas-title fw-bold text-dark d-flex align-items-center gap-2" id="cartDrawerLabel">
+        <p class="h5 offcanvas-title fw-bold text-dark d-flex align-items-center gap-2" id="cartDrawerLabel">
             <span>{{ __('Your cart') }}</span>
             <span class="badge bg-primary rounded-pill fs-7 js-drawer-count-badge" @if(($layoutCartCount ?? 0) === 0)
             style="display:none;" @endif>{{ $layoutCartCount }}</span>
-        </h2>
+        </p>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{ __('Close') }}"></button>
     </div>
     <div class="offcanvas-body d-flex flex-column">

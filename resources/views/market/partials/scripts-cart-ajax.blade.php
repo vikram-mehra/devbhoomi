@@ -355,33 +355,33 @@
                         var html = '';
                         if (isHoverIcon) {
                             html = '<div class="js-qty-pill-selector d-inline-flex align-items-center bg-light border rounded-pill px-1" style="height: 38px;" data-variant-id="' + variantId + '" data-item-id="' + item.id + '" data-stock="' + stock + '" data-max="' + maxAllowed + '">' +
-                                '<button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 0.95rem; width: 24px; line-height: 1;"><i class="bi bi-dash"></i></button>' +
+                                '<button aria-label="{{ __('Decrease quantity') }}" type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 0.95rem; width: 24px; line-height: 1;"><i class="bi bi-dash"></i></button>' +
                                 '<span class="fw-semibold px-1 js-selector-qty-val" style="font-size: 0.85rem; min-width: 16px; text-align: center;">' + item.qty + '</span>' +
-                                '<button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus"' + plusDisabled + ' title="' + plusTitle + '" style="font-size: 0.95rem; width: 24px; line-height: 1;"><i class="bi bi-plus"></i></button>' +
+                                '<button aria-label="{{ __('Increase quantity') }}" type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus"' + plusDisabled + ' title="' + plusTitle + '" style="font-size: 0.95rem; width: 24px; line-height: 1;"><i class="bi bi-plus"></i></button>' +
                                 '</div>';
                         } else if (isPdp) {
                             html = '<div class="js-qty-pill-selector d-flex gap-2" data-variant-id="' + variantId + '" data-item-id="' + item.id + '" data-stock="' + stock + '" data-max="' + maxAllowed + '">' +
                                 '<div class="d-inline-flex align-items-center bg-light border rounded-pill px-2" style="height: 48px; min-width: 130px;">' +
-                                '<button type="button" class="btn btn-lg p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.3rem; width: 35px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>' +
+                                '<button aria-label="{{ __('Decrease quantity') }}" type="button" class="btn btn-lg p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.3rem; width: 35px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>' +
                                 '<span class="fw-bold px-2 js-selector-qty-val" style="font-size: 1.1rem; min-width: 30px; text-align: center;">' + item.qty + '</span>' +
-                                '<button type="button" class="btn btn-lg p-0 border-0 text-primary js-selector-qty-plus"' + plusDisabled + ' title="' + plusTitle + '" style="font-size: 1.3rem; width: 35px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-plus"></i></button>' +
+                                '<button aria-label="{{ __('Increase quantity') }}" type="button" class="btn btn-lg p-0 border-0 text-primary js-selector-qty-plus"' + plusDisabled + ' title="' + plusTitle + '" style="font-size: 1.3rem; width: 35px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-plus"></i></button>' +
                                 '</div>' +
                                 '</div>';
                         } else if (isSticky) {
                             html = '<div class="js-qty-pill-selector d-flex gap-2 align-items-center w-100" data-variant-id="' + variantId + '" data-item-id="' + item.id + '" data-stock="' + stock + '" data-max="' + maxAllowed + '">' +
                                 '<div class="d-inline-flex align-items-center bg-light border rounded-pill px-2" style="height: 38px; min-width: 100px;">' +
-                                '<button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>' +
+                                '<button aria-label="{{ __('Decrease quantity') }}" type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>' +
                                 '<span class="fw-bold px-2 js-selector-qty-val" style="font-size: 0.95rem; min-width: 20px; text-align: center;">' + item.qty + '</span>' +
-                                '<button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus"' + plusDisabled + ' title="' + plusTitle + '" style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-plus"></i></button>' +
+                                '<button aria-label="{{ __('Increase quantity') }}" type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus"' + plusDisabled + ' title="' + plusTitle + '" style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-plus"></i></button>' +
                                 '</div>' +
                                 '<button type="button" class="btn btn-outline-primary rounded-pill pro-pdp-sticky-buy js-pdp-direct-buynow flex-grow-1">Buy now</button>' +
                                 '</div>';
                         } else {
                             html = '<div class="js-qty-pill-selector d-flex gap-2 w-100" data-variant-id="' + variantId + '" data-item-id="' + item.id + '" data-stock="' + stock + '" data-max="' + maxAllowed + '">' +
                                 '<div class="d-flex align-items-center justify-content-between border rounded-pill bg-light px-2" style="height: 38px; width: 100%;">' +
-                                '<button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.1rem; line-height: 1; height: 100%; display: flex; align-items: center; justify-content: center; width: 30px;"><i class="bi bi-dash"></i></button>' +
+                                '<button aria-label="{{ __('Decrease quantity') }}" type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.1rem; line-height: 1; height: 100%; display: flex; align-items: center; justify-content: center; width: 30px;"><i class="bi bi-dash"></i></button>' +
                                 '<span class="fw-semibold js-selector-qty-val" style="font-size: 0.95rem; min-width: 24px; text-align: center;">' + item.qty + '</span>' +
-                                '<button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus"' + plusDisabled + ' title="' + plusTitle + '" style="font-size: 1.1rem; line-height: 1; height: 100%; display: flex; align-items: center; justify-content: center; width: 30px;"><i class="bi bi-plus"></i></button>' +
+                                '<button aria-label="{{ __('Increase quantity') }}" type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus"' + plusDisabled + ' title="' + plusTitle + '" style="font-size: 1.1rem; line-height: 1; height: 100%; display: flex; align-items: center; justify-content: center; width: 30px;"><i class="bi bi-plus"></i></button>' +
                                 '</div>' +
                                 '</div>';
                         }

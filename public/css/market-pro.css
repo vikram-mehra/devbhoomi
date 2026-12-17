@@ -11332,3 +11332,43 @@ body.holiday-modal-open .pro-announcement {
 .cb-market-pro .pro-cart-drawer .pro-spend-offer {
   margin: 0 0 0.85rem;
 }
+
+/* —— Mobile tap targets (QA FUI-014): at least 24×24px without changing the look —— */
+@media (max-width: 991.98px) {
+  .pro-hero .pro-hero__dots [data-bs-target] {
+    position: relative;
+  }
+  .pro-hero .pro-hero__dots [data-bs-target]::before {
+    content: "";
+    position: absolute;
+    inset: -8px -4px; /* invisible hit area around the 8px dot */
+  }
+  .dn-ft__col a {
+    min-height: 24px;
+  }
+  .dn-ft__legal a {
+    display: inline-block;
+    min-height: 24px;
+    line-height: 24px;
+  }
+  .zm-pro-icon-btn,
+  .cb-icon-btn,
+  .zm-pro-card__opt,
+  .pro-pdp-size-pill {
+    min-width: 24px;
+    min-height: 24px;
+  }
+  .js-selector-qty-minus,
+  .js-selector-qty-plus,
+  .js-qv-qty-minus,
+  .js-qv-qty-plus,
+  .js-drawer-qty-minus,
+  .js-drawer-qty-plus {
+    min-width: 24px;
+    min-height: 24px;
+  }
+}
+.dn-ft__cookie-link {
+  color: inherit;
+  text-decoration: underline;
+}

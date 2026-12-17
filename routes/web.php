@@ -58,6 +58,8 @@ use App\Http\Controllers\WishlistController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\NewsletterController;
+use App\Http\Controllers\Admin\NewsletterSubscriberAdminController;
 use App\Http\Controllers\PincodeController;
 use App\Http\Controllers\Admin\PincodeServiceabilityAdminController;
 use App\Http\Controllers\Admin\AboutPageAdminController;
@@ -95,6 +97,7 @@ Route::get('/about-us', [PageController::class, 'about'])->name('pages.about');
 Route::get('/contact-us', [PageController::class, 'contact'])->name('pages.contact');
 Route::get('/contact-us/captcha', [PageController::class, 'contactCaptcha'])->name('pages.contact.captcha');
 Route::post('/contact-us', [PageController::class, 'contactSubmit'])->name('pages.contact.submit');
+Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware('throttle:10,1')->name('newsletter.subscribe');
 Route::post('/webhooks/delhivery/tracking', [DelhiveryWebhookController::class, 'handle'])
     ->middleware('throttle:60,1')
     ->name('webhooks.delhivery.tracking');
@@ -196,6 +199,7 @@ Route::middleware(['auth', 'verified.email'])->group(function () {
 
 Route::middleware(['auth', 'admin.access'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/newsletter-subscribers/export', [NewsletterSubscriberAdminController::class, 'export'])->name('newsletter-subscribers.export');
 
     Route::get('/menu-items', [MenuItemAdminController::class, 'index'])->name('menu-items.index');
     Route::patch('/menu-items/{menuItem}', [MenuItemAdminController::class, 'update'])->name('menu-items.update');

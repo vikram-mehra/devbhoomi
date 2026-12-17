@@ -181,17 +181,17 @@
                         <input type="hidden" name="product_id" value="{{ $product->id }}">
                         <button type="submit"
                             class="zm-pro-icon-btn zm-pro-icon-btn--round {{ $isWishlisted ? 'is-wishlisted' : '' }}"
-                            title="{{ $wishTitle }}" aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"><i
+                            title="{{ $wishTitle }}" aria-label="{{ $wishTitle }}" aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"><i
                                 class="bi {{ $wishIcon }}"></i></button>
                     </form>
                 @else
                     <a href="{{ route('login') }}" class="zm-pro-icon-btn zm-pro-icon-btn--round"
-                        title="{{ __('Wishlist') }}"><i class="bi bi-heart"></i></a>
+                        title="{{ __('Wishlist') }}" aria-label="{{ __('Add to wishlist') }}"><i class="bi bi-heart" aria-hidden="true"></i></a>
                 @endauth
             </div>
             <div class="zm-pro-card__actions {{ $listing ? 'zm-pro-card__actions--listing' : '' }}">
                 <div class="zm-pro-card__hover-actions">
-                    <button type="button" class="zm-pro-icon-btn js-quick-view" title="{{ __('Quick view') }}"
+                    <button type="button" class="zm-pro-icon-btn js-quick-view" title="{{ __('Quick view') }}" aria-label="{{ __('Quick view') }} {{ $product->name }}"
                         data-bs-toggle="modal" data-bs-target="#quickViewModal" data-qv-name="{{ e($product->name) }}"
                         data-qv-brand="{{ e($vendorName) }}" data-qv-desc="{{ e($qvDescription) }}"
                         data-qv-price="{{ $price }}" data-qv-compare="{{ $compare && $compare > $price ? $compare : '' }}"
@@ -199,7 +199,7 @@
                         data-qv-url="{{ route('product.show', $product) }}" data-qv-variant="{{ $v?->id }}"
                         data-qv-variants='@json($variantPayload)'
                         data-qv-label="{{ $product->variant_label ?: __('Weight') }}">
-                        <i class="bi bi-eye"></i>
+                        <i class="bi bi-eye" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>

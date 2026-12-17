@@ -125,7 +125,7 @@
     @php
         $crumbs = [];
         if ($product->menuItem) {
-            $crumbs[] = ['label' => $product->menuItem->title, 'url' => $product->menuItem->resolvedUrl()];
+            $crumbs[] = ['label' => $product->menuItem->displayName(), 'url' => $product->menuItem->resolvedUrl()];
         }
         $crumbs[] = ['label' => $product->name];
     @endphp
@@ -231,7 +231,7 @@
         <div class="col-md-7">
             <div class="small text-muted">
                 @if($product->menuItem)
-                    <a href="{{ $product->menuItem->resolvedUrl() }}">{{ $product->menuItem->title }}</a>
+                    <a href="{{ $product->menuItem->resolvedUrl() }}">{{ $product->menuItem->displayName() }}</a>
                     <span class="mx-1">·</span>
                 @endif
                 <span>{{ $product->vendor->shop_name }}</span>
@@ -476,9 +476,9 @@
                         @endphp
                         <div class="js-qty-pill-selector d-flex gap-2" data-variant-id="{{ $defaultVariant->id }}" data-item-id="{{ $cartItem->id }}" data-stock="{{ $pdpStock }}" data-max="{{ $pdpMax }}">
                             <div class="d-inline-flex align-items-center bg-light border rounded-pill px-2" style="height: 48px; min-width: 130px;">
-                                <button type="button" class="btn btn-lg p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.3rem; width: 35px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>
+                                <button aria-label="{{ __('Decrease quantity') }}" type="button" class="btn btn-lg p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.3rem; width: 35px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>
                                 <span class="fw-bold px-2 js-selector-qty-val" style="font-size: 1.1rem; min-width: 30px; text-align: center;">{{ $cartItem->qty }}</span>
-                                <button type="button" class="btn btn-lg p-0 border-0 text-primary js-selector-qty-plus" 
+                                <button aria-label="{{ __('Increase quantity') }}" type="button" class="btn btn-lg p-0 border-0 text-primary js-selector-qty-plus" 
                                     @if($pdpMaxed) disabled style="opacity: 0.35; cursor: not-allowed;" @endif
                                     title="{{ __('Increase quantity') }}"
                                     style="font-size: 1.3rem; width: 35px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-plus"></i></button>
@@ -737,9 +737,9 @@
                 @endphp
                 <div class="js-qty-pill-selector d-flex gap-2 align-items-center w-100" data-variant-id="{{ $defaultVariant->id }}" data-item-id="{{ $stickyCartItem->id }}" data-stock="{{ $pdpStock }}" data-max="{{ $pdpMax }}">
                     <div class="d-inline-flex align-items-center bg-light border rounded-pill px-2" style="height: 38px; min-width: 100px;">
-                        <button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>
+                        <button aria-label="{{ __('Decrease quantity') }}" type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-minus" style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-dash"></i></button>
                         <span class="fw-bold px-2 js-selector-qty-val" style="font-size: 0.95rem; min-width: 20px; text-align: center;">{{ $stickyCartItem->qty }}</span>
-                        <button type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus" 
+                        <button aria-label="{{ __('Increase quantity') }}" type="button" class="btn btn-sm p-0 border-0 text-primary js-selector-qty-plus" 
                             @if($pdpStickyMaxed) disabled style="opacity: 0.35; cursor: not-allowed;" @endif
                             title="{{ __('Increase quantity') }}"
                             style="font-size: 1.1rem; width: 28px; height: 100%; display: flex; align-items: center; justify-content: center;"><i class="bi bi-plus"></i></button>

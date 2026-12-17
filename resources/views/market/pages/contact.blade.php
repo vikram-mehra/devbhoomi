@@ -132,7 +132,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="c_phone">{{ __('Phone') }}</label>
-                                    <input type="text" name="phone" id="c_phone" class="form-control" value="{{ old('phone') }}" maxlength="30">
+                                    <input type="tel" name="phone" id="c_phone" class="form-control" value="{{ old('phone') }}" maxlength="15" inputmode="numeric" autocomplete="tel" pattern="(\+?91[\s-]?)?[6-9][0-9]{9}" title="{{ __('Enter a 10-digit mobile number') }}">
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="c_subject">{{ __('Subject') }}</label>

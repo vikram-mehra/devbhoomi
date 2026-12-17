@@ -24,6 +24,8 @@
     }
     $clearFiltersUrl = $formAction.'?'.http_build_query(['sort' => $sortForClear]);
 @endphp
+{{-- Section heading so the H3 filter titles don't skip a level (QA SEO-006) --}}
+<h2 class="visually-hidden">{{ __('Filter products') }}</h2>
 <div class="mk-shop-filter-backdrop" id="mkShopFilterBackdrop" hidden></div>
 <div class="mk-shop-filters mk-filter-sheet zm-pro-filters" id="mkShopFilterPanel">
     <form method="get" action="{{ $formAction }}" class="mk-shop-filters__form" id="mkShopFilterForm" data-auto-filter="1">
@@ -55,7 +57,7 @@
             <div class="mk-filter-section">
                 <div class="mk-filter-section__head">
                     <h3 class="mk-filter-section__title mb-0">{{ __('Brand') }}</h3>
-                    <button type="button" class="mk-filter-icon-btn" id="mkBrandSearchToggle" aria-expanded="false" aria-controls="mkBrandSearchWrap" title="{{ __('Search brands') }}">
+                    <button aria-label="{{ __('Search brands') }}" type="button" class="mk-filter-icon-btn" id="mkBrandSearchToggle" aria-expanded="false" aria-controls="mkBrandSearchWrap" title="{{ __('Search brands') }}">
                         <i class="bi bi-search" aria-hidden="true"></i>
                     </button>
                 </div>

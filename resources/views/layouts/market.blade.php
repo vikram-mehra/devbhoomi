@@ -39,7 +39,7 @@
     </style>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="{{ asset('css/market.css') }}?v=15" rel="stylesheet">
-    <link href="{{ asset('css/market-pro.css') }}?v=302" rel="stylesheet">
+    <link href="{{ asset('css/market-pro.css') }}?v=303" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" media="print" onload="this.media='all'">
     <noscript>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -62,8 +62,31 @@
         </script>
     @endif
     @stack('schema')
-    <!-- Meta Pixel Code -->
+    {{-- Cookie consent (QA PSEC-014, FUI-019). The choice is saved by market/partials/cookie-banner.
+         Google tags start in Consent Mode v2 with storage "denied" until the visitor accepts;
+         the Meta Pixel is not loaded at all until they accept. --}}
     <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        window.dnConsent = (function () {
+            try {
+                var c = localStorage.getItem('cb_cookie_consent');
+                if (!c && localStorage.getItem('cb_cookie_ok') === '1') c = 'granted'; // accepted on the old banner
+                return c;
+            } catch (e) { return null; }
+        })();
+        (function () {
+            var g = window.dnConsent === 'granted' ? 'granted' : 'denied';
+            gtag('consent', 'default', {
+                ad_storage: g, ad_user_data: g, ad_personalization: g, analytics_storage: g,
+                wait_for_update: 500
+            });
+        })();
+    </script>
+    <!-- Meta Pixel Code (loaded only after cookie consent) -->
+    <script>
+    window.dnLoadMetaPixel = function () {
+    if (window.fbq) return;
     !function(f,b,e,v,n,t,s)
     {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
     n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -74,10 +97,9 @@
     'https://connect.facebook.net/en_US/fbevents.js');
     fbq('init', '1182154060986268');
     fbq('track', 'PageView');
+    };
+    if (window.dnConsent === 'granted') window.dnLoadMetaPixel();
     </script>
-    <noscript><img height="1" width="1" style="display:none"
-    src="https://www.facebook.com/tr?id=1182154060986268&ev=PageView&noscript=1"
-    /></noscript>
     <!-- End Meta Pixel Code -->
 </head>
 @php

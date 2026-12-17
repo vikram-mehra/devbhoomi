@@ -212,4 +212,44 @@ class MenuItem extends Model
 
         return $slug === 'our-products' || $title === 'our products';
     }
+
+    /**
+     * Human-readable name for category pages. Admin titles saved slug-style
+     * ("Pahadi-Pulses", "Uttarakhand-food-products") become "Pahadi Pulses",
+     * "Uttarakhand Food Products" (QA SEO-012).
+     */
+    public function displayName(): string
+    {
+        $title = trim((string) $this->title);
+        if ($title !== '' && ! str_contains($title, ' ') && preg_match('/[-_]/', $title)) {
+            $title = ucwords(strtolower(preg_replace('/[-_]+/', ' ', $title)));
+        }
+
+        return $title;
+    }
+
+    /**
+     * <title> for a category page. Uses the admin meta title unless it is the old
+     * auto-generated "X — Organic X" pattern, which is replaced by a readable title
+     * without an unsubstantiated "organic" claim.
+     */
+    public function seoTitle(): string
+    {
+        $meta = trim((string) $this->meta_title);
+        if ($meta !== '' && stripos($meta, ' — Organic ') === false) {
+            return $meta;
+        }
+
+        return static::defaultSeoTitleFor($this->displayName());
+    }
+
+    public static function defaultSeoTitleFor(string $name): string
+    {
+        $title = 'Buy '.$name.' Online';
+        if (stripos($name, 'uttarakhand') === false) {
+            $title .= ' from Uttarakhand';
+        }
+
+        return $title;
+    }
 }

@@ -1,7 +1,7 @@
 @extends('layouts.market')
 
 @section('title', __('Sitemap'))
-@section('meta_description', __('Browse all pages, categories, products, blog posts, and seller shops on Devbhoomi Naturals.'))
+@section('meta_description', __('Browse all pages, categories, products and blog posts on Devbhoomi Naturals.'))
 @section('canonical', route('pages.sitemap'))
 
 @push('breadcrumb')

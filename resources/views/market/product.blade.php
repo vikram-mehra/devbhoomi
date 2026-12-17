@@ -1019,15 +1019,20 @@
                 }
             });
 
-            // Sort by weight descending, then price descending
+            // Sort by weight ascending (unknown size last), then price ascending.
+            // Same rule as Product::defaultVariant(): smallest in-stock pack is the default.
             visibleMatches.sort(function (a, b) {
-                if (a.weight !== b.weight) return b.weight - a.weight;
-                if (a.price !== b.price) return b.price - a.price;
+                if (a.weight !== b.weight) {
+                    if (a.weight <= 0) return 1;
+                    if (b.weight <= 0) return -1;
+                    return a.weight - b.weight;
+                }
+                if (a.price !== b.price) return a.price - b.price;
                 return parseInt(a.id, 10) - parseInt(b.id, 10);
             });
 
-            var highestBuyable = visibleMatches.find(function (m) { return m.buyable; });
-            var targetId = highestBuyable ? highestBuyable.id : (visibleMatches[0] ? visibleMatches[0].id : null);
+            var smallestBuyable = visibleMatches.find(function (m) { return m.buyable; });
+            var targetId = smallestBuyable ? smallestBuyable.id : (visibleMatches[0] ? visibleMatches[0].id : null);
             if (targetId) {
                 setSelectedVariant(targetId);
             } else {

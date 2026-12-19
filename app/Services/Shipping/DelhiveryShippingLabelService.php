@@ -96,9 +96,14 @@ class DelhiveryShippingLabelService
             }
             $itemsTotalSum += $lineTotal;
 
+            // Product, pack size and quantity, e.g. "Pahadi Gahat Dal 1kg x 3"
             $name = trim((string) $item->product_name);
+            $variant = trim((string) ($item->variant_label ?: optional($item->variant)->size ?: ''));
+            if ($name !== '' && $variant !== '' && stripos($name, $variant) === false) {
+                $name .= ' '.$variant;
+            }
             if ($name !== '') {
-                $itemNames[] = $name.' ('.$qty.')';
+                $itemNames[] = $name.' x '.$qty;
             }
         }
 

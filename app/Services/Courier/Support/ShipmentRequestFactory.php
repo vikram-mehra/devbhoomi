@@ -29,8 +29,56 @@ class ShipmentRequestFactory
             $this->orderDate($order),
             $this->sellerGst(),
             $this->hsnCode($order),
-            (string) $order->order_number
+            (string) $order->order_number,
+            $this->items($order)
         );
+    }
+
+    /**
+     * One entry per order line with its real quantity and unit price.
+     *
+     * @return list<array{name: string, sku: string, qty: int, unit_price: float, line_total: float, hsn: string}>
+     */
+    public function items(Order $order): array
+    {
+        $defaultHsn = $this->hsnCode($order);
+        $lines = [];
+
+        foreach ($order->items as $item) {
+            $qty = max(1, (int) $item->qty);
+            $unit = round((float) $item->unit_price, 2);
+            $lineTotal = round((float) $item->line_total, 2);
+            if ($lineTotal <= 0) {
+                $lineTotal = round($unit * $qty, 2);
+            }
+            if ($unit <= 0 && $lineTotal > 0) {
+                $unit = round($lineTotal / $qty, 2);
+            }
+
+            $name = trim((string) $item->product_name) ?: 'Item';
+            $variant = trim((string) ($item->variant_label ?: optional($item->variant)->size ?: ''));
+            if ($variant !== '' && stripos($name, $variant) === false) {
+                $name .= ' - '.$variant;
+            }
+
+            $sku = trim((string) ($item->sku ?: optional($item->variant)->sku ?: ''));
+            if ($sku === '') {
+                $sku = $item->product_variant_id ? 'VAR-'.$item->product_variant_id : 'ITEM-'.$item->id;
+            }
+
+            $hsn = trim((string) (optional(optional($item->variant)->product)->hsn ?? ''));
+
+            $lines[] = [
+                'name' => $name,
+                'sku' => $sku,
+                'qty' => $qty,
+                'unit_price' => $unit,
+                'line_total' => $lineTotal,
+                'hsn' => $hsn !== '' ? $hsn : $defaultHsn,
+            ];
+        }
+
+        return $lines;
     }
 
     public function reference(Order $order, string $courier): string

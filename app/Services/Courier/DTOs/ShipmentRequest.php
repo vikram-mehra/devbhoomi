@@ -19,6 +19,13 @@ class ShipmentRequest
     public ?string $hsnCode;
     public ?string $invoiceNumber;
 
+    /**
+     * Order lines for couriers that want per-SKU details (e.g. Shadowfax).
+     *
+     * @var list<array{name: string, sku: string, qty: int, unit_price: float, line_total: float, hsn: string}>
+     */
+    public array $items;
+
     public function __construct(
         int $orderId,
         string $orderNumber,
@@ -33,7 +40,8 @@ class ShipmentRequest
         ?string $orderDate = null,
         ?string $sellerGst = null,
         ?string $hsnCode = null,
-        ?string $invoiceNumber = null
+        ?string $invoiceNumber = null,
+        array $items = []
     ) {
         $this->orderId = $orderId;
         $this->orderNumber = $orderNumber;
@@ -49,6 +57,7 @@ class ShipmentRequest
         $this->sellerGst = $sellerGst;
         $this->hsnCode = $hsnCode;
         $this->invoiceNumber = $invoiceNumber;
+        $this->items = $items;
     }
 
     public function isCod(): bool

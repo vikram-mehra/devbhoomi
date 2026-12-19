@@ -144,7 +144,8 @@ class ShadowfaxClient
         }
 
         $message = strtolower((string) ($json['message'] ?? $json['status'] ?? ''));
-        if (in_array($message, ['fail', 'failed', 'error'], true)) {
+        // Shadowfax returns HTTP 200 with message "Failure" for rejected orders.
+        if (in_array($message, ['fail', 'failed', 'failure', 'error'], true)) {
             return true;
         }
 

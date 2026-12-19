@@ -388,6 +388,27 @@ class OrderAdminController extends Controller
         ]);
     }
 
+    public function shadowfaxShippingLabel(Order $order, \App\Services\Shipping\ShadowfaxShippingLabelService $labelService)
+    {
+        $order->load(['user', 'items.variant.product', 'shippingAddress', 'address', 'latestShipment']);
+
+        if (! $order->hasShadowfaxAwb()) {
+            return redirect()
+                ->route('admin.orders.show', $order)
+                ->with('error', __('Shadowfax shipping label is available only after a Shadowfax AWB is generated.'));
+        }
+
+        $pdfBinary = $labelService->generatePdf($order);
+        $filename = 'shadowfax-shipping-label-'.$order->order_number.'.pdf';
+
+        return response($pdfBinary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Content-Length' => (string) strlen($pdfBinary),
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+
     public function sendDispatchMail(Order $order, OrderDispatchMailService $dispatchMail)
     {
         if (! $order->customerDisplayEmail()) {

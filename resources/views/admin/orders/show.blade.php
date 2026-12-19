@@ -12,6 +12,11 @@
                 <i class="bi bi-file-earmark-pdf me-1"></i>{{ __('Shipping Label(Delhivery)') }}
             </a>
         @endif
+        @if($order->hasShadowfaxAwb())
+            <a href="{{ route('admin.orders.label.shadowfax', $order) }}" target="_blank" class="btn btn-outline-dark">
+                <i class="bi bi-file-earmark-pdf me-1"></i>{{ __('Shipping Label(Shadowfax)') }}
+            </a>
+        @endif
         @if(! in_array($order->payment_status, ['paid', 'refunded'], true) && auth()->user()->canAccessAdminModule('prepayment_orders'))
             <a href="{{ route('admin.prepayment-orders.edit', $order) }}" class="btn btn-outline-primary">
                 <i class="bi bi-link-45deg me-1"></i>{{ __('Manage Prepayment / Payment Link') }}
@@ -106,17 +111,17 @@
                     @csrf
                     <div class="col-md-5">
                         <label class="form-label small mb-1" for="adminCourierName">Courier</label>
-                        <input id="adminCourierName" type="text" name="courier_name" value="{{ old('courier_name', $order->courier_name ?: 'Delhivery') }}" class="form-control form-control-sm">
+                        <input id="adminCourierName" type="text" name="courier_name" value="{{ old('courier_name', $order->courierDisplayName()) }}" placeholder="Delhivery" class="form-control form-control-sm">
                     </div>
                     <div class="col-md-7">
                         <label class="form-label small mb-1" for="adminAwb">AWB / Waybill</label>
-                        <input id="adminAwb" type="text" name="tracking_id" value="{{ old('tracking_id', $order->tracking_id) }}" class="form-control form-control-sm" placeholder="Delhivery AWB">
+                        <input id="adminAwb" type="text" name="tracking_id" value="{{ old('tracking_id', $order->awb()) }}" class="form-control form-control-sm" placeholder="AWB / tracking number">
                     </div>
                     <div class="col-12 d-flex flex-wrap gap-2">
                         <button class="btn btn-sm btn-primary">Save AWB</button>
                     </div>
                 </form>
-                @if($order->tracking_id)
+                @if($order->awb())
                     <div class="d-flex flex-wrap gap-2 mb-3">
                         <form method="post" action="{{ route('admin.orders.tracking.refresh', $order) }}">
                             @csrf

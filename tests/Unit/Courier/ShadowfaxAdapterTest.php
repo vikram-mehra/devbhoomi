@@ -87,6 +87,47 @@ class ShadowfaxAdapterTest extends TestCase
         });
     }
 
+    public function test_payload_sends_each_item_with_its_quantity(): void
+    {
+        Http::fake([
+            '*/api/v3/clients/orders*' => Http::response([
+                'message' => 'Success',
+                'data' => ['awb_number' => 'SF2'],
+            ], 200),
+        ]);
+
+        $request = $this->request([
+            ['name' => 'Gahat Dal - 1kg', 'sku' => 'GAHAT-1KG', 'qty' => 3, 'unit_price' => 199.0, 'line_total' => 597.0, 'hsn' => '07139090'],
+            ['name' => 'Jhangora - 500gm', 'sku' => 'VAR-12', 'qty' => 2, 'unit_price' => 150.0, 'line_total' => 300.0, 'hsn' => ''],
+        ]);
+        $this->adapter()->createShipment($request);
+
+        Http::assertSent(function ($request) {
+            $items = $request->data()['product_details'] ?? [];
+
+            return count($items) === 2
+                && $items[0]['sku_id'] === 'GAHAT-1KG'
+                && $items[0]['price'] == 199.0
+                && $items[0]['additional_details']['quantity'] === 3
+                && $items[1]['additional_details']['quantity'] === 2
+                && $items[1]['hsn_code'] === '21069099';
+        });
+    }
+
+    public function test_failure_message_in_200_response_is_treated_as_failure(): void
+    {
+        Http::fake([
+            '*/api/v3/clients/orders*' => Http::response([
+                'message' => 'Failure',
+                'errors' => ['Invalid pincode'],
+            ], 200),
+        ]);
+
+        $result = $this->adapter()->createShipment($this->request());
+
+        $this->assertFalse($result->success);
+    }
+
     public function test_webhook_maps_awb_and_status(): void
     {
         $result = $this->adapter()->parseWebhook([
@@ -100,6 +141,35 @@ class ShadowfaxAdapterTest extends TestCase
         $this->assertSame(ShipmentStatus::DELIVERED, $result->status);
     }
 
+    public function test_webhook_reads_shadowfax_push_callback_fields(): void
+    {
+        $result = $this->adapter()->parseWebhook([
+            'awb_number' => 'SF610198449AAA',
+            'order_id' => '100001',
+            'event_timestamp' => '2023-05-18 16:22:13',
+            'current_location' => 'CHN_Ambattur_EXP',
+            'comments' => 'Item Delivered',
+            'status' => 'Delivered',
+            'event' => 'delivered',
+        ]);
+
+        $this->assertSame(ShipmentStatus::DELIVERED, $result->status);
+        $this->assertSame('CHN_Ambattur_EXP', $result->location);
+        $this->assertCount(1, $result->events);
+        $this->assertSame('2023-05-18 16:22:13', $result->events[0]['event_time']);
+    }
+
+    public function test_returned_parcel_is_never_marked_delivered(): void
+    {
+        $result = $this->adapter()->parseWebhook([
+            'awb_number' => 'SF1',
+            'status' => 'RTS Delivered',
+            'event' => 'rts_d',
+        ]);
+
+        $this->assertSame(ShipmentStatus::RTO, $result->status);
+    }
+
     protected function adapter(): ShadowfaxAdapter
     {
         return new ShadowfaxAdapter([
@@ -110,7 +180,7 @@ class ShadowfaxAdapterTest extends TestCase
         ]);
     }
 
-    protected function request(): ShipmentRequest
+    protected function request(array $items = []): ShipmentRequest
     {
         $consignee = new AddressData('Ravi', '9876543210', 'Lane 1', 'Dehradun', 'Uttarakhand', '248001');
         $shipper = new AddressData('Warehouse', '9000000000', 'Depot', 'Dehradun', 'Uttarakhand', '248001');
@@ -125,7 +195,12 @@ class ShadowfaxAdapterTest extends TestCase
             $consignee,
             $shipper,
             new PackageData(0.5, 14, 10, 6, 1),
-            'Gahat Dal'
+            'Gahat Dal',
+            null,
+            null,
+            '21069099',
+            null,
+            $items
         );
     }
 }

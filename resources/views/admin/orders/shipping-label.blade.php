@@ -21,6 +21,12 @@
             --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
         }
 
+        /* Always print on one 4x6 inch label */
+        @page {
+            size: 4in 6in;
+            margin: 0;
+        }
+
         /* Basic Setup */
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -285,12 +291,28 @@
 
         /* Print Media Overrides */
         @media print {
+            /* No fade-in when printing, or a quick print can come out blank */
+            *, *::before, *::after {
+                animation: none !important;
+                transition: none !important;
+            }
+            .label-outer-container, .label-card {
+                opacity: 1 !important;
+            }
+            html, body {
+                width: 4in !important;
+                height: 6in !important;
+                margin: 0 !important;
+                overflow: hidden !important;
+            }
             body {
                 background-color: #ffffff !important;
                 color: #000000 !important;
                 padding: 0 !important;
                 min-height: 0 !important;
                 display: block !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
             }
             .controls, .footer-note, .glow-bg {
                 display: none !important;
@@ -306,11 +328,14 @@
                 border: 2px solid #000 !important;
                 border-radius: 0 !important;
                 width: 4in !important;
-                min-height: 6in !important;
-                padding: 0.15in !important;
+                height: 6in !important; /* exactly one label: never spill onto a 2nd page */
+                min-height: 0 !important;
+                aspect-ratio: auto !important;
+                padding: 0.12in !important;
                 page-break-inside: avoid;
+                break-inside: avoid;
                 transform: none !important;
-                overflow: visible !important;
+                overflow: hidden !important;
             }
             .label-section {
                 padding-bottom: 6px !important;
@@ -343,11 +368,8 @@
                 margin-bottom: 2px !important;
             }
             .packing-item {
-                font-size: 9px !important;
-            }
-            @page {
-                size: 4in 6in;
-                margin: 0;
+                font-size: 8.5px !important;
+                margin-bottom: 1px !important;
             }
         }
     </style>
@@ -393,9 +415,9 @@
 
             <!-- Barcode representation -->
             <div class="label-section barcode-container">
-                @if($order->tracking_id)
-                    <div class="barcode-visual">*{{ $order->tracking_id }}*</div>
-                    <div class="barcode-text">TRACKING #{{ $order->tracking_id }}</div>
+                @if($order->awb())
+                    <div class="barcode-visual">*{{ $order->awb() }}*</div>
+                    <div class="barcode-text">TRACKING #{{ $order->awb() }}</div>
                 @else
                     <div class="barcode-visual">*{{ $order->order_number }}*</div>
                     <div class="barcode-text">ORDER #{{ $order->order_number }}</div>
@@ -406,10 +428,10 @@
             <div class="label-section meta-row">
                 <div class="meta-item">
                     <span>Carrier / Method</span>
-                    <strong>{{ $order->courier_name ?: 'Standard Delivery' }}</strong>
-                    @if($order->tracking_id)
+                    <strong>{{ $order->courierDisplayName() ?: 'Standard Delivery' }}</strong>
+                    @if($order->awb())
                         <span style="display: block; margin-top: 4px; font-size: 10px; color: var(--text-muted);">
-                            Tracking: <strong>{{ $order->tracking_id }}</strong>
+                            Tracking: <strong>{{ $order->awb() }}</strong>
                         </span>
                     @endif
                 </div>
@@ -425,9 +447,16 @@
                 <div class="packing-slip">
                     <div class="packing-slip-title">Package Contents (Items Checklist)</div>
                     @foreach($order->items as $item)
+                        @php
+                            $packName = trim((string) $item->product_name);
+                            $packSize = trim((string) ($item->variant_label ?: optional($item->variant)->size ?: ''));
+                            if ($packSize !== '' && stripos($packName, $packSize) === false) {
+                                $packName .= ' '.$packSize;
+                            }
+                        @endphp
                         <div class="packing-item">
-                            <span>{{ \Illuminate\Support\Str::limit($item->product_name, 35) }}</span>
-                            <strong>Qty: {{ $item->qty }}</strong>
+                            <span>{{ \Illuminate\Support\Str::limit($packName, 38) }}</span>
+                            <strong>x {{ $item->qty }}</strong>
                         </div>
                     @endforeach
                 </div>

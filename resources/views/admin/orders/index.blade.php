@@ -204,10 +204,10 @@
                                 @endif
                             </td>
                             <td>
-                                <input type="text" name="courier_name[{{ $o->id }}]" value="{{ old('courier_name.'.$o->id, $shipment?->partnerLabel() ?: $o->courier_name) }}" class="form-control form-control-sm" style="min-width: 120px;">
+                                <input type="text" name="courier_name[{{ $o->id }}]" value="{{ old('courier_name.'.$o->id, $o->courierDisplayName()) }}" class="form-control form-control-sm" style="min-width: 120px;">
                             </td>
                             <td>
-                                <input type="text" name="tracking_id[{{ $o->id }}]" value="{{ old('tracking_id.'.$o->id, $shipment?->trackingNumber() ?: $o->tracking_id) }}" class="form-control form-control-sm" style="min-width: 120px;">
+                                <input type="text" name="tracking_id[{{ $o->id }}]" value="{{ old('tracking_id.'.$o->id, $o->awb()) }}" class="form-control form-control-sm" style="min-width: 120px;">
                             </td>
                             <td class="text-nowrap">{{ $o->created_at?->format('d M Y, h:i A') }}</td>
                             <td class="text-nowrap">

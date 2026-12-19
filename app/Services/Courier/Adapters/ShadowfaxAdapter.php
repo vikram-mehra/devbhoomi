@@ -187,15 +187,7 @@ class ShadowfaxAdapter extends AbstractCourierAdapter
             'return_details' => array_merge($this->addressPayload($request->shipper), [
                 'return_type' => 'origin',
             ]),
-            'product_details' => [[
-                'sku_name' => $request->productDescription,
-                'name' => $request->productDescription,
-                'sku_id' => $request->orderNumber,
-                'price' => $value,
-                'quantity' => max(1, (int) $request->package->quantity),
-                'hsn_code' => $request->hsnCode,
-                'invoice_no' => $request->invoiceNumber ?: $request->orderNumber,
-            ]],
+            'product_details' => $this->productDetails($request, $value),
         ];
 
         $warehouseId = trim((string) ($this->config['warehouse_id'] ?? ''));
@@ -204,6 +196,54 @@ class ShadowfaxAdapter extends AbstractCourierAdapter
         }
 
         return $payload;
+    }
+
+    /**
+     * One SKU entry per order line. Shadowfax reads the quantity from
+     * additional_details.quantity and treats price as the UNIT price; the old
+     * payload sent a single line with a top-level "quantity" (not part of their
+     * schema) and the whole order value as price, so every order showed qty 1.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function productDetails(ShipmentRequest $request, float $orderValue): array
+    {
+        $invoiceNo = $request->invoiceNumber ?: $request->orderNumber;
+        $lines = [];
+
+        foreach ($request->items as $item) {
+            $qty = max(1, (int) $item['qty']);
+            $lines[] = [
+                'sku_name' => $item['name'],
+                'sku_id' => $item['sku'],
+                'price' => round((float) $item['unit_price'], 2),
+                'quantity' => $qty,
+                'hsn_code' => $item['hsn'] ?: $request->hsnCode,
+                'invoice_no' => $invoiceNo,
+                'additional_details' => [
+                    'quantity' => $qty,
+                ],
+            ];
+        }
+
+        if ($lines !== []) {
+            return $lines;
+        }
+
+        // Fallback when no order lines are available: one combined line.
+        $qty = max(1, (int) $request->package->quantity);
+
+        return [[
+            'sku_name' => $request->productDescription,
+            'sku_id' => $request->orderNumber,
+            'price' => round($orderValue / $qty, 2),
+            'quantity' => $qty,
+            'hsn_code' => $request->hsnCode,
+            'invoice_no' => $invoiceNo,
+            'additional_details' => [
+                'quantity' => $qty,
+            ],
+        ]];
     }
 
     /**

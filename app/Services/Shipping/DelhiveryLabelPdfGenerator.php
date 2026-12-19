@@ -5,8 +5,8 @@ namespace App\Services\Shipping;
 use App\Support\Code128Barcode;
 
 /**
- * Pure-PHP native 4x6 inch (288x432 pt) PDF generator for Delhivery thermal
- * shipping labels (compatible with H3C Lite and standard 4x6 thermal printers).
+ * Pure-PHP native 4x6 inch (288x432 pt) PDF generator for Delhivery (and, via the
+ * "courier" option, Shadowfax) thermal shipping labels (compatible with H3C Lite and standard 4x6 thermal printers).
  *
  * Uses PDF 1.4 Base-14 Type1 fonts and vector Code 128 barcodes so labels
  * print crisply at 203/300 DPI with zero external PDF dependencies.
@@ -197,7 +197,13 @@ class DelhiveryLabelPdfGenerator
         $midX = $left + ($width / 2);
         $this->drawLine($midX, $y, $midX, $y + $headerH, 1.0);
         $this->drawBrandHeader($left, $y, $width / 2, $headerH, $brandName);
-        $this->drawDelhiveryLogo($midX, $y, $width / 2, $headerH);
+        $courier = strtolower(trim((string) ($data['courier'] ?? 'delhivery')));
+        if ($courier === 'delhivery') {
+            $this->drawDelhiveryLogo($midX, $y, $width / 2, $headerH);
+        } else {
+            // Other couriers (e.g. Shadowfax) get their name as a bold text wordmark.
+            $this->drawCourierWordmark($midX, $y, $width / 2, $headerH, (string) ($data['courier_name'] ?? $courier));
+        }
 
         $y += $headerH;
         $this->drawLine($left, $y, $right, $y, 1.0);
@@ -364,6 +370,19 @@ class DelhiveryLabelPdfGenerator
             $curY += $lineH;
         }
         $this->ops[] = '0 0 0 rg';
+    }
+
+    /**
+     * Draw a courier name (e.g. "SHADOWFAX") as bold centered text in the top-right cell.
+     */
+    private function drawCourierWordmark(float $boxX, float $boxY, float $boxW, float $boxH, string $name): void
+    {
+        $text = strtoupper($this->clean($name));
+        if ($text === '') {
+            return;
+        }
+        $size = $this->fitFontSize($text, 'F2', 17.0, $boxW - 14.0, 9.0);
+        $this->drawCenteredText($text, 'F2', $size, $boxX, $boxW, $boxY + ($boxH / 2) + ($size * 0.35));
     }
 
     /**
@@ -721,7 +740,9 @@ class DelhiveryLabelPdfGenerator
         $objects = [];
 
         // 1: Catalog
-        $objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        // Ask the print dialog to print at actual size (no "fit to page" shrinking)
+        // and to pick paper matching the 4x6 page, so it lands on a 4x6 label.
+        $objects[1] = '<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None /PickTrayByPDFSize true /Duplex /Simplex >> >>';
         // 2: Pages
         $objects[2] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
         // 3: Page (4x6 inch = 288x432 pt)
@@ -740,7 +761,7 @@ class DelhiveryLabelPdfGenerator
         // 8: Content stream
         $objects[8] = "<< /Length ".strlen($stream)." >>\nstream\n".$stream."\nendstream";
 
-        $pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+        $pdf = "%PDF-1.7\n%\xE2\xE3\xCF\xD3\n";
         $offsets = [0];
 
         foreach ($objects as $num => $body) {

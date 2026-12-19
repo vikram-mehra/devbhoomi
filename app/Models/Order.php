@@ -143,6 +143,49 @@ class Order extends Model
         return $shipmentAwb ?: null;
     }
 
+    /**
+     * Courier name to show for this order. Same rule as awb(): the order's own
+     * saved value wins (set by manual edits and by courier booking); the latest
+     * shipment is only a fallback, and only if that shipment actually has an AWB.
+     * Used by the order list, the order detail page and the label buttons so they
+     * always agree.
+     */
+    public function courierDisplayName(): ?string
+    {
+        $name = trim((string) $this->courier_name);
+        if ($name !== '') {
+            return $name;
+        }
+
+        $latest = $this->relationLoaded('latestShipment')
+            ? $this->latestShipment
+            : $this->latestShipment()->first();
+
+        if ($latest && $latest->trackingNumber()) {
+            $label = trim($latest->partnerLabel());
+
+            return $label !== '' ? $label : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * True when this order has an AWB and its courier (as shown on screen) matches $key.
+     */
+    public function hasAwbFrom(string $key): bool
+    {
+        if (! $this->awb()) {
+            return false;
+        }
+
+        $courier = strtolower((string) $this->courierDisplayName());
+        $key = strtolower($key);
+        $configName = strtolower((string) config('couriers.partners.'.$key.'.name', $key));
+
+        return $courier !== '' && (str_contains($courier, $key) || str_contains($courier, $configName));
+    }
+
     public function usesDelhiveryCourier(): bool
     {
         $latest = $this->relationLoaded('latestShipment')
@@ -161,24 +204,14 @@ class Order extends Model
     /**
      * True only when an AWB has been generated/assigned for Delhivery courier.
      */
+    public function hasShadowfaxAwb(): bool
+    {
+        return $this->hasAwbFrom('shadowfax');
+    }
+
     public function hasDelhiveryAwb(): bool
     {
-        $awb = $this->awb();
-        if (! $awb) {
-            return false;
-        }
-
-        $latest = $this->relationLoaded('latestShipment')
-            ? $this->latestShipment
-            : $this->latestShipment()->first();
-
-        if ($latest && strtolower((string) $latest->courier_partner) === 'delhivery' && $latest->trackingNumber()) {
-            return true;
-        }
-
-        $courier = strtolower(trim((string) $this->courier_name));
-
-        return str_contains($courier, 'delhivery');
+        return $this->hasAwbFrom('delhivery');
     }
 
     public function publicCourierTrackUrl(): ?string

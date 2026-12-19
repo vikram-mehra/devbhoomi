@@ -141,6 +141,35 @@ class ShadowfaxAdapterTest extends TestCase
         $this->assertSame(ShipmentStatus::DELIVERED, $result->status);
     }
 
+    public function test_webhook_reads_shadowfax_push_callback_fields(): void
+    {
+        $result = $this->adapter()->parseWebhook([
+            'awb_number' => 'SF610198449AAA',
+            'order_id' => '100001',
+            'event_timestamp' => '2023-05-18 16:22:13',
+            'current_location' => 'CHN_Ambattur_EXP',
+            'comments' => 'Item Delivered',
+            'status' => 'Delivered',
+            'event' => 'delivered',
+        ]);
+
+        $this->assertSame(ShipmentStatus::DELIVERED, $result->status);
+        $this->assertSame('CHN_Ambattur_EXP', $result->location);
+        $this->assertCount(1, $result->events);
+        $this->assertSame('2023-05-18 16:22:13', $result->events[0]['event_time']);
+    }
+
+    public function test_returned_parcel_is_never_marked_delivered(): void
+    {
+        $result = $this->adapter()->parseWebhook([
+            'awb_number' => 'SF1',
+            'status' => 'RTS Delivered',
+            'event' => 'rts_d',
+        ]);
+
+        $this->assertSame(ShipmentStatus::RTO, $result->status);
+    }
+
     protected function adapter(): ShadowfaxAdapter
     {
         return new ShadowfaxAdapter([

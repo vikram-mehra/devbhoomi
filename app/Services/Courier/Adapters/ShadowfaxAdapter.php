@@ -128,6 +128,12 @@ class ShadowfaxAdapter extends AbstractCourierAdapter
         return new ServiceabilityResult($ok, $ok ? 'Serviceable' : 'Not serviceable', $response);
     }
 
+    /**
+     * Shadowfax push callback, e.g.
+     * {"awb_number":"SF610198449AAA","order_id":"100001","event_timestamp":"2023-05-18 16:22:13",
+     *  "current_location":"CHN_Ambattur_EXP","comments":"Item Delivered","status":"Delivered","event":"delivered"}
+     * "status" is the display text and "event" the status code; both are used for mapping.
+     */
     public function parseWebhook(array $payload): TrackingResult
     {
         $awb = trim((string) (
@@ -137,20 +143,49 @@ class ShadowfaxAdapter extends AbstractCourierAdapter
             ?? ''
         ));
         $statusName = trim((string) (
-            $payload['current_status']
-            ?? $payload['status']
+            $payload['status']
+            ?? $payload['current_status']
+            ?? $payload['status_display']
             ?? data_get($payload, 'data.current_status')
+            ?? data_get($payload, 'data.status')
             ?? ''
         ));
+        $eventCode = trim((string) (
+            $payload['event']
+            ?? $payload['status_id']
+            ?? data_get($payload, 'data.event')
+            ?? ''
+        ));
+        if ($statusName === '' && $eventCode !== '') {
+            $statusName = ucwords(str_replace('_', ' ', $eventCode));
+        }
+        $location = trim((string) ($payload['current_location'] ?? $payload['location'] ?? data_get($payload, 'data.current_location') ?? ''));
+        $comments = trim((string) ($payload['comments'] ?? $payload['remarks'] ?? ''));
+        $eventTime = trim((string) ($payload['event_timestamp'] ?? $payload['timestamp'] ?? $payload['created'] ?? ''));
+
+        $status = ($statusName !== '' || $eventCode !== '')
+            ? $this->normalizeTrackingStatus($statusName, $eventCode !== '' ? $eventCode : null)
+            : null;
+
+        $events = [];
+        if ($statusName !== '') {
+            $events[] = [
+                'status' => $status,
+                'courier_status' => $statusName,
+                'description' => $comments !== '' ? $comments : $statusName,
+                'location' => $location,
+                'event_time' => $eventTime !== '' ? $eventTime : null,
+            ];
+        }
 
         return new TrackingResult(
             $awb !== '',
             $awb !== '' ? $awb : null,
-            $statusName !== '' ? $this->normalizeTrackingStatus($statusName) : null,
+            $status,
             $statusName !== '' ? $statusName : null,
-            (string) ($payload['location'] ?? $payload['current_location'] ?? ''),
+            $location !== '' ? $location : null,
             $awb !== '' ? null : 'Unrecognized Shadowfax webhook.',
-            [],
+            $events,
             $payload
         );
     }

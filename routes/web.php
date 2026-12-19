@@ -102,7 +102,7 @@ Route::post('/webhooks/delhivery/tracking', [DelhiveryWebhookController::class, 
     ->middleware('throttle:60,1')
     ->name('webhooks.delhivery.tracking');
 Route::post('/webhooks/couriers/{courier}', [CourierWebhookController::class, 'handle'])
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:300,1')
     ->name('webhooks.couriers');
 
 Route::get('/product/{product}', [ProductController::class, 'show'])->name('product.show');

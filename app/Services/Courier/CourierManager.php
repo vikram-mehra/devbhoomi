@@ -5,6 +5,7 @@ namespace App\Services\Courier;
 use App\Enums\ShipmentStatus;
 use App\Jobs\Courier\CreateCourierShipmentJob;
 use App\Models\Order;
+use App\Models\OrderTrackingEvent;
 use App\Models\Shipment;
 use App\Models\ShipmentTrackingEvent;
 use App\Services\Courier\Contracts\CourierAdapterInterface;
@@ -244,35 +245,74 @@ class CourierManager
             ])->save();
 
             foreach ($result->events as $event) {
+                $eventTime = $event['event_time'] ?? now();
+                $courierStatus = $event['courier_status'] ?? $result->courierStatus;
+                $exists = ShipmentTrackingEvent::query()
+                    ->where('shipment_id', $shipment->id)
+                    ->where('courier_status', $courierStatus)
+                    ->where('event_time', $eventTime)
+                    ->exists();
+                if ($exists) {
+                    continue;
+                }
+
                 ShipmentTrackingEvent::create([
                     'shipment_id' => $shipment->id,
                     'status' => $event['status'] ?? $result->status,
-                    'courier_status' => $event['courier_status'] ?? $result->courierStatus,
+                    'courier_status' => $courierStatus,
                     'description' => $event['description'] ?? null,
                     'location' => $event['location'] ?? $result->location,
-                    'event_time' => $event['event_time'] ?? now(),
+                    'event_time' => $eventTime,
                     'raw_response' => null,
                 ]);
             }
 
             $order = $shipment->order;
-            if ($order && $status === ShipmentStatus::DELIVERED && $order->status !== 'delivered') {
-                $order->update([
-                    'status' => 'delivered',
-                    'delivered_at' => now(),
-                    'delivery_date' => now()->toDateString(),
-                ]);
-            } elseif ($order && in_array($status, [
-                ShipmentStatus::PICKED_UP,
-                ShipmentStatus::IN_TRANSIT,
-                ShipmentStatus::OUT_FOR_DELIVERY,
-            ], true) && ! in_array($order->status, ['delivered', 'cancelled', 'returned'], true)) {
-                $order->update([
-                    'status' => $order->status === 'shipped' ? $order->status : 'shipped',
-                    'shipped_at' => $order->shipped_at ?: now(),
-                    'tracking_id' => $order->tracking_id ?: $shipment->trackingNumber(),
+            if ($order) {
+                $awb = $shipment->trackingNumber() ?: $result->awb;
+                $order->forceFill([
+                    'delhivery_status' => $result->courierStatus ?: $order->delhivery_status,
+                    'delhivery_status_type' => $status ?: $order->delhivery_status_type,
+                    'delhivery_location' => $result->location ?: $order->delhivery_location,
+                    'delhivery_last_synced_at' => now(),
+                    'delhivery_last_attempt_at' => now(),
+                    'tracking_id' => $order->tracking_id ?: $awb,
                     'courier_name' => $order->courier_name ?: $shipment->partnerLabel(),
                 ]);
+
+                if ($status === ShipmentStatus::DELIVERED && $order->status !== 'delivered') {
+                    $order->status = 'delivered';
+                    $order->delivered_at = $order->delivered_at ?: now();
+                    $order->delivery_date = $order->delivery_date ?: now()->toDateString();
+                } elseif (in_array($status, [
+                    ShipmentStatus::PICKED_UP,
+                    ShipmentStatus::IN_TRANSIT,
+                    ShipmentStatus::OUT_FOR_DELIVERY,
+                ], true) && ! in_array($order->status, ['delivered', 'cancelled', 'returned'], true)) {
+                    $order->status = $order->status === 'shipped' ? $order->status : 'shipped';
+                    $order->shipped_at = $order->shipped_at ?: now();
+                }
+
+                $order->save();
+
+                $source = strtolower((string) $shipment->courier_partner).'_poll';
+                $scanLabel = (string) ($result->courierStatus ?: $result->status ?: 'Updated');
+                $fingerprint = sha1($awb.'|'.$scanLabel.'|'.($result->location ?: '').'|'.$source);
+                OrderTrackingEvent::query()->firstOrCreate(
+                    [
+                        'order_id' => $order->id,
+                        'fingerprint' => $fingerprint,
+                    ],
+                    [
+                        'awb' => $awb,
+                        'status' => $scanLabel,
+                        'status_type' => $status,
+                        'location' => $result->location,
+                        'instructions' => $scanLabel,
+                        'scanned_at' => now(),
+                        'source' => $source,
+                    ]
+                );
             }
         });
     }

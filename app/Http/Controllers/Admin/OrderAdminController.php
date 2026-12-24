@@ -156,27 +156,41 @@ class OrderAdminController extends Controller
             return back()->with('status', 'Shipping details updated.');
         }
 
-        $freshOrder = $order->fresh() ?: $order;
+        $freshOrder = $order->fresh(['latestShipment']) ?: $order;
         if ($previousAwb !== $awb && ! in_array($freshOrder->status, ['cancelled', 'returned', 'delivered'], true)) {
             if (! $freshOrder->shipped_at) {
                 $freshOrder->forceFill(['shipped_at' => now()])->saveQuietly();
             }
         }
 
-        return $this->respondWithTrackingPoll(
-            $sync,
-            $freshOrder,
-            'Delhivery AWB saved.'
-        );
+        $prefix = $freshOrder->usesDelhiveryCourier()
+            ? 'Delhivery AWB saved.'
+            : __('AWB saved.');
+
+        return $this->respondWithTrackingRefresh($sync, $freshOrder, $prefix, app(CourierManager::class));
     }
 
-    public function refreshTracking(Order $order, DelhiveryTrackingSyncService $sync)
+    public function refreshTracking(Order $order, DelhiveryTrackingSyncService $sync, CourierManager $manager)
     {
+        $order->loadMissing('latestShipment');
         if (! $order->awb()) {
             return back()->with('error', __('Save an AWB first, then refresh tracking.'));
         }
 
-        return $this->respondWithTrackingPoll($sync, $order, __('Tracking refresh requested.'));
+        return $this->respondWithTrackingRefresh($sync, $order, __('Tracking refresh requested.'), $manager);
+    }
+
+    protected function respondWithTrackingRefresh(
+        DelhiveryTrackingSyncService $sync,
+        Order $order,
+        string $prefix,
+        CourierManager $manager
+    ) {
+        if (! $order->usesDelhiveryCourier()) {
+            return $this->respondWithCourierTrackingPoll($manager, $order, $prefix);
+        }
+
+        return $this->respondWithTrackingPoll($sync, $order, $prefix);
     }
 
     protected function respondWithTrackingPoll(DelhiveryTrackingSyncService $sync, Order $order, string $prefix)
@@ -196,6 +210,35 @@ class OrderAdminController extends Controller
         }
 
         return back()->with('error', $prefix.' '.$sync->pollErrorMessage($result['error']));
+    }
+
+    protected function respondWithCourierTrackingPoll(CourierManager $manager, Order $order, string $prefix)
+    {
+        $shipment = $order->latestShipment;
+        if (! $shipment) {
+            return back()->with('error', $prefix.' '.__('No courier shipment found for this order.'));
+        }
+
+        $courier = $shipment->partnerLabel() ?: $order->courierDisplayName() ?: __('Courier');
+
+        try {
+            $result = $manager->trackShipment($shipment);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('error', $prefix.' '.__(':courier request failed: :message', [
+                'courier' => $courier,
+                'message' => $e->getMessage(),
+            ]));
+        }
+
+        if ($result->success) {
+            $status = $result->courierStatus ?: $result->status ?: __('Updated');
+
+            return back()->with('status', $prefix.' '.__(':courier tracking updated:', ['courier' => $courier]).' '.$status.'.');
+        }
+
+        return back()->with('error', $prefix.' '.($result->message ?: __('Tracking could not be updated.')));
     }
 
     public function bulkUpdateStatus(Request $request)

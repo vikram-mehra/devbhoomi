@@ -106,7 +106,7 @@
     <div class="row g-3">
         <div class="col-lg-6">
             <div class="card border-0 shadow-sm h-100"><div class="card-body">
-                <h6 class="mb-3">Delhivery shipping</h6>
+                <h6 class="mb-3">{{ $order->courierDisplayName() ?: __('Courier') }} {{ __('shipping') }}</h6>
                 <form method="post" action="{{ route('admin.orders.shipping', $order) }}" class="row g-2 mb-3">
                     @csrf
                     <div class="col-md-5">

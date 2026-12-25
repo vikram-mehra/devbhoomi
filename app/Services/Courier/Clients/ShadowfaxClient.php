@@ -54,7 +54,7 @@ class ShadowfaxClient
     {
         $this->assertReady();
 
-        $response = $this->http()->get($this->baseUrl().'/api/v3/clients/orders/'.rawurlencode($awb).'/');
+        $response = $this->http()->get($this->baseUrl().'/api/v4/clients/orders/'.rawurlencode($awb).'/track/');
         CourierHttp::assertSuccessful($response, 'Shadowfax tracking');
 
         return $this->json($response);

@@ -66,8 +66,22 @@ class ShadowfaxAdapter extends AbstractCourierAdapter
         }
 
         $data = $this->dataBag($response);
-        $statusName = (string) ($data['current_status'] ?? $data['status'] ?? $data['order_status'] ?? data_get($response, 'current_status') ?? '');
-        $location = (string) ($data['location'] ?? $data['current_location'] ?? '');
+        $statusName = (string) (
+            $data['status_display']
+            ?? $data['current_status']
+            ?? $data['status']
+            ?? $data['order_status']
+            ?? data_get($response, 'current_status')
+            ?? ''
+        );
+        $events = $this->mapEvents($response);
+        $lastEvent = $events !== [] ? $events[array_key_last($events)] : [];
+        $location = (string) (
+            $data['location']
+            ?? $data['current_location']
+            ?? ($lastEvent['location'] ?? '')
+            ?? ''
+        );
 
         return new TrackingResult(
             true,
@@ -76,7 +90,7 @@ class ShadowfaxAdapter extends AbstractCourierAdapter
             $statusName !== '' ? $statusName : null,
             $location !== '' ? $location : null,
             null,
-            $this->mapEvents($response),
+            $events,
             $response
         );
     }
@@ -344,6 +358,7 @@ class ShadowfaxAdapter extends AbstractCourierAdapter
     protected function extractAwb(array $response): string
     {
         $candidates = [
+            data_get($response, 'order_details.awb_number'),
             data_get($response, 'data.awb_number'),
             data_get($response, 'data.awb'),
             data_get($response, 'data.awbNumber'),
@@ -386,6 +401,10 @@ class ShadowfaxAdapter extends AbstractCourierAdapter
      */
     protected function dataBag(array $response): array
     {
+        if (is_array($response['order_details'] ?? null)) {
+            return $response['order_details'];
+        }
+
         $data = $response['data'] ?? null;
 
         return is_array($data) ? $data : $response;
@@ -397,8 +416,9 @@ class ShadowfaxAdapter extends AbstractCourierAdapter
      */
     protected function mapEvents(array $response): array
     {
-        $scans = data_get($response, 'data.scans')
+        $scans = $response['tracking_details']
             ?? data_get($response, 'data.tracking_details')
+            ?? data_get($response, 'data.scans')
             ?? data_get($response, 'scans')
             ?? [];
 
@@ -411,13 +431,13 @@ class ShadowfaxAdapter extends AbstractCourierAdapter
             if (! is_array($scan)) {
                 continue;
             }
-            $status = (string) ($scan['status'] ?? $scan['event'] ?? $scan['remark'] ?? '');
+            $status = (string) ($scan['status'] ?? $scan['status_display'] ?? $scan['event'] ?? $scan['remark'] ?? '');
             $events[] = [
                 'status' => $status !== '' ? $this->normalizeTrackingStatus($status) : null,
                 'courier_status' => $status !== '' ? $status : null,
                 'description' => (string) ($scan['remarks'] ?? $scan['comment'] ?? $status),
                 'location' => (string) ($scan['location'] ?? $scan['city'] ?? ''),
-                'event_time' => $scan['event_time'] ?? $scan['timestamp'] ?? $scan['created_at'] ?? null,
+                'event_time' => $scan['created'] ?? $scan['event_time'] ?? $scan['timestamp'] ?? $scan['created_at'] ?? null,
             ];
         }
 

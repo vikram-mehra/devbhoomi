@@ -128,6 +128,48 @@ class ShadowfaxAdapterTest extends TestCase
         $this->assertFalse($result->success);
     }
 
+    public function test_track_uses_v4_endpoint_and_maps_timeline(): void
+    {
+        Http::fake([
+            '*/api/v4/clients/orders/*/track/' => Http::response([
+                'message' => 'Success',
+                'order_details' => [
+                    'awb_number' => 'SF1234567890',
+                    'status' => 'recd_at_fwd_hub',
+                    'status_display' => 'Received At Forward Hub',
+                ],
+                'tracking_details' => [
+                    [
+                        'created' => '2026-06-09T10:30:00Z',
+                        'location' => 'NOI_Noida_FM',
+                        'status' => 'Picked Up',
+                        'remarks' => 'Item picked up',
+                    ],
+                    [
+                        'created' => '2026-06-09T18:45:00Z',
+                        'location' => 'BANGALORE HUB',
+                        'status' => 'Received At Forward Hub',
+                        'remarks' => 'At hub',
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $result = $this->adapter()->trackShipment('SF1234567890');
+
+        $this->assertTrue($result->success);
+        $this->assertSame('SF1234567890', $result->awb);
+        $this->assertSame(ShipmentStatus::IN_TRANSIT, $result->status);
+        $this->assertSame('Received At Forward Hub', $result->courierStatus);
+        $this->assertSame('BANGALORE HUB', $result->location);
+        $this->assertCount(2, $result->events);
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'GET'
+                && str_contains($request->url(), '/api/v4/clients/orders/SF1234567890/track/');
+        });
+    }
+
     public function test_webhook_maps_awb_and_status(): void
     {
         $result = $this->adapter()->parseWebhook([

@@ -43,6 +43,7 @@ use App\Http\Controllers\CourierWebhookController;
 use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentLinkController;
+use App\Http\Controllers\RazorpayWebhookController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReturnRequestController;
 use App\Http\Controllers\ReviewController;
@@ -104,6 +105,9 @@ Route::post('/webhooks/delhivery/tracking', [DelhiveryWebhookController::class, 
 Route::post('/webhooks/couriers/{courier}', [CourierWebhookController::class, 'handle'])
     ->middleware('throttle:300,1')
     ->name('webhooks.couriers');
+Route::post('/webhooks/razorpay', [RazorpayWebhookController::class, 'handle'])
+    ->middleware('throttle:120,1')
+    ->name('webhooks.razorpay');
 
 Route::get('/product/{product}', [ProductController::class, 'show'])->name('product.show');
 Route::get('/showcase/{slug}', [\App\Http\Controllers\ShowcaseController::class, 'show'])

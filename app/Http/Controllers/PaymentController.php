@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Services\CouponService;
-use App\Services\OrderConfirmationMailService;
 use App\Services\StockLedgerService;
 use App\Services\GoogleAnalyticsService;
 use Illuminate\Http\Request;
@@ -67,7 +66,11 @@ class PaymentController extends Controller
             return redirect()->route('orders.show', $order);
         }
 
-        $this->markOrderPaid($order, 'demo_'.Str::lower(Str::random(14)));
+        app(\App\Services\RazorpaySettlementService::class)->settleCaptured(
+            $order,
+            'demo_'.Str::lower(Str::random(14)),
+            'checkout_demo'
+        );
         GoogleAnalyticsService::flashPurchase($order);
 
         return redirect()->route('orders.show', $order)->with('status', __('Payment successful (demo).'));
@@ -118,7 +121,11 @@ class PaymentController extends Controller
             return redirect()->route('orders.show', $order)->with('error', __('Payment verification failed. If money was debited, contact support with your order number.'));
         }
 
-        $this->markOrderPaid($order, $request->razorpay_payment_id);
+        app(\App\Services\RazorpaySettlementService::class)->settleCaptured(
+            $order,
+            (string) $request->razorpay_payment_id,
+            'checkout_verify'
+        );
         GoogleAnalyticsService::flashPurchase($order);
 
         return redirect()->route('orders.show', $order)->with('status', __('Payment successful.'));
@@ -170,7 +177,13 @@ class PaymentController extends Controller
                 'amount' => (int) round($payable * 100),
                 'currency' => 'INR',
                 'payment_capture' => 1,
+                'notes' => [
+                    'local_order_id' => (string) $order->id,
+                    'order_number' => (string) $order->order_number,
+                ],
             ]);
+
+            $order->forceFill(['transaction_id' => (string) $rz['id']])->saveQuietly();
 
             return response()->json(['id' => $rz['id'], 'amount' => (int) $rz['amount']]);
         } catch (\Throwable $e) {
@@ -266,29 +279,4 @@ class PaymentController extends Controller
         app(StockLedgerService::class)->restoreUnpaidOrderStock($order->fresh(), 'Payment failed or abandoned');
     }
 
-    protected function markOrderPaid(Order $order, string $paymentRef): void
-    {
-        $sendMail = false;
-
-        DB::transaction(function () use ($order, $paymentRef, &$sendMail) {
-            $locked = Order::query()->where('id', $order->id)->lockForUpdate()->firstOrFail();
-            $wasPaid = $locked->payment_status === 'paid';
-
-            $locked->update([
-                'status' => 'confirmed',
-                'payment_status' => 'paid',
-                'payment_ref' => $paymentRef,
-                'razorpay_payment_id' => Str::startsWith($paymentRef, 'pay_') ? $paymentRef : $locked->razorpay_payment_id,
-            ]);
-
-            if (! $wasPaid) {
-                app(CouponService::class)->redeemForOrder($locked->fresh());
-                $sendMail = true;
-            }
-        });
-
-        if ($sendMail) {
-            app(OrderConfirmationMailService::class)->dispatchForOrder($order->fresh());
-        }
-    }
 }

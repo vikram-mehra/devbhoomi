@@ -14,5 +14,6 @@ class VerifyCsrfToken extends Middleware
     protected $except = [
         'webhooks/delhivery/tracking',
         'webhooks/couriers/*',
+        'webhooks/razorpay',
     ];
 }

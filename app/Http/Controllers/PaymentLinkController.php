@@ -2,15 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Order;
 use App\Models\PaymentLink;
-use App\Models\StockMovement;
-use App\Services\CouponService;
 use App\Services\GoogleAnalyticsService;
-use App\Services\OrderConfirmationMailService;
-use App\Services\StockLedgerService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -87,7 +81,14 @@ class PaymentLinkController extends Controller
                 'amount' => (int) round($payable * 100),
                 'currency' => 'INR',
                 'payment_capture' => 1,
+                'notes' => [
+                    'local_order_id' => (string) $order->id,
+                    'order_number' => (string) $order->order_number,
+                    'payment_link_id' => (string) $paymentLink->id,
+                ],
             ]);
+
+            $order->forceFill(['transaction_id' => (string) $rz['id']])->saveQuietly();
 
             return response()->json(['id' => $rz['id'], 'amount' => (int) $rz['amount']]);
         } catch (\Throwable $e) {
@@ -139,7 +140,11 @@ class PaymentLinkController extends Controller
                 ->with('error', __('Payment verification failed. If money was debited, please contact support with your order number.'));
         }
 
-        $this->markPaid($paymentLink, $order, (string) $request->razorpay_payment_id);
+        app(\App\Services\RazorpaySettlementService::class)->settleCaptured(
+            $order,
+            (string) $request->razorpay_payment_id,
+            'payment_link_verify'
+        );
         GoogleAnalyticsService::flashPurchase($order->fresh());
 
         return redirect()->route('pay.link.show', $token)
@@ -162,7 +167,11 @@ class PaymentLinkController extends Controller
             return redirect()->route('pay.link.show', $token)->with('error', __('This payment link has expired or been replaced.'));
         }
 
-        $this->markPaid($paymentLink, $order, 'demo_pl_'.Str::lower(Str::random(12)));
+        app(\App\Services\RazorpaySettlementService::class)->settleCaptured(
+            $order,
+            'demo_pl_'.Str::lower(Str::random(12)),
+            'payment_link_demo'
+        );
 
         return redirect()->route('pay.link.show', $token)
             ->with('status', __('Payment successful (demo)! Your order #:num is now confirmed.', ['num' => $order->order_number]));
@@ -171,75 +180,5 @@ class PaymentLinkController extends Controller
     protected function razorpayLive(): bool
     {
         return (bool) (config('services.razorpay.key') && config('services.razorpay.secret'));
-    }
-
-    protected function markPaid(PaymentLink $paymentLink, Order $order, string $paymentRef): void
-    {
-        $sendMail = false;
-
-        DB::transaction(function () use ($paymentLink, $order, $paymentRef, &$sendMail) {
-            $locked = Order::query()->where('id', $order->id)->lockForUpdate()->firstOrFail();
-            $wasPaid = $locked->payment_status === 'paid';
-
-            $locked->update([
-                'status' => in_array($locked->status, ['pending', 'placed', 'cancelled'], true) ? 'confirmed' : $locked->status,
-                'payment_method' => 'razorpay',
-                'payment_status' => 'paid',
-                'payment_ref' => $paymentRef,
-                'razorpay_payment_id' => Str::startsWith($paymentRef, 'pay_') ? $paymentRef : $locked->razorpay_payment_id,
-                'confirmed_at' => $locked->confirmed_at ?: now(),
-            ]);
-
-            $paymentLink->update([
-                'status' => PaymentLink::STATUS_PAID,
-                'paid_at' => now(),
-                'payment_ref' => $paymentRef,
-                'amount' => $locked->payableAmount(),
-            ]);
-
-            $locked->paymentLinks()
-                ->where('id', '!=', $paymentLink->id)
-                ->where('status', PaymentLink::STATUS_ACTIVE)
-                ->update(['status' => PaymentLink::STATUS_CANCELLED]);
-
-            if (! $wasPaid) {
-                $wasRestored = StockMovement::query()
-                    ->where('order_id', $locked->id)
-                    ->whereIn('type', [StockMovement::TYPE_PAYMENT_FAILED_RESTORE, StockMovement::TYPE_ORDER_CANCEL_RESTORE])
-                    ->exists();
-
-                if ($wasRestored) {
-                    $locked->load('items.variant');
-                    foreach ($locked->items as $item) {
-                        if ($item->variant && (int) $item->variant->stock_qty >= (int) $item->qty) {
-                            try {
-                                app(StockLedgerService::class)->deductForOrderLine($item->variant, (int) $item->qty, $locked);
-                            } catch (\Throwable $e) {
-                                Log::warning('Stock re-deduct skipped on payment link settlement.', [
-                                    'order_id' => $locked->id,
-                                    'error' => $e->getMessage(),
-                                ]);
-                            }
-                        }
-                    }
-                }
-
-                app(CouponService::class)->redeemForOrder($locked->fresh());
-                $sendMail = true;
-
-                DB::table('order_activity_logs')->insert([
-                    'order_id' => $locked->id,
-                    'user_id' => auth()->id(),
-                    'activity' => 'Paid via Payment Link',
-                    'description' => 'Order paid via direct payment link (#'.$paymentLink->id.'). Payment Ref: '.$paymentRef.'.',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
-        });
-
-        if ($sendMail) {
-            app(OrderConfirmationMailService::class)->dispatchForOrder($order->fresh());
-        }
     }
 }

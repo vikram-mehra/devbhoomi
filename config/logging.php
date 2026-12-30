@@ -120,6 +120,13 @@ return [
             'level' => env('LOG_LEVEL', 'info'),
             'days' => 14,
         ],
+
+        'razorpay' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/razorpay.log'),
+            'level' => env('LOG_LEVEL', 'info'),
+            'days' => 14,
+        ],
     ],
 
 ];

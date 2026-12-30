@@ -34,7 +34,10 @@ class RazorpaySettlementService
 
             $wasRestored = StockMovement::query()
                 ->where('order_id', $locked->id)
-                ->whereIn('type', [StockMovement::TYPE_PAYMENT_FAILED_RESTORE, StockMovement::TYPE_ORDER_CANCEL_RESTORE])
+                ->whereIn('type', [
+                    StockMovement::TYPE_PAYMENT_FAILED_RESTORE,
+                    StockMovement::TYPE_CANCEL_RESTORE,
+                ])
                 ->exists();
 
             if ($wasRestored) {
@@ -44,7 +47,7 @@ class RazorpaySettlementService
                         try {
                             app(StockLedgerService::class)->deductForOrderLine($item->variant, (int) $item->qty, $locked);
                         } catch (\Throwable $e) {
-                            Log::warning('Stock re-deduct skipped on Razorpay settlement.', [
+                            Log::channel('razorpay')->warning('Stock re-deduct skipped on Razorpay settlement.', [
                                 'order_id' => $locked->id,
                                 'error' => $e->getMessage(),
                             ]);
@@ -69,6 +72,13 @@ class RazorpaySettlementService
             app(CouponService::class)->redeemForOrder($locked->fresh());
             $sendMail = true;
             $newlyPaid = true;
+
+            Log::channel('razorpay')->info('Razorpay payment settled.', [
+                'order_id' => $locked->id,
+                'order_number' => $locked->order_number,
+                'payment_id' => $paymentId,
+                'source' => $source,
+            ]);
 
             DB::table('order_activity_logs')->insert([
                 'order_id' => $locked->id,
@@ -196,7 +206,7 @@ class RazorpaySettlementService
 
             return is_array($data) ? $data : null;
         } catch (\Throwable $e) {
-            Log::info('Razorpay webhook could not fetch order '.$rzpOrderId.': '.$e->getMessage());
+            Log::channel('razorpay')->info('Razorpay webhook could not fetch order '.$rzpOrderId.': '.$e->getMessage());
 
             return null;
         }

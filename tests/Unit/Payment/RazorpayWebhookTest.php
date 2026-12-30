@@ -52,5 +52,9 @@ class RazorpayWebhookTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('order not found');
+
+        $logFile = storage_path('logs/razorpay-'.now()->format('Y-m-d').'.log');
+        $this->assertFileExists($logFile);
+        $this->assertStringContainsString('Razorpay webhook received', (string) file_get_contents($logFile));
     }
 }
